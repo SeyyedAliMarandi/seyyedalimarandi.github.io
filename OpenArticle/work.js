@@ -38,15 +38,4 @@ el('coding').onsubmit=e=>{
 };
 el('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([OT.csv(p)],{type:'text/csv;charset=utf-8'}));a.download='Pajoohnegar.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);dirty=false};
 el('reset').onclick=()=>{if(confirm('متن و کدهای کارگاه پاک شوند؟')){dirty=false;location.reload()}};
-el('launch').onclick=()=>el('file').click();
-el('file').onchange=async()=>{
- const file=el('file').files[0];if(!file)return;el('file').value='';
- try{
-  if(file.size!==4266797)throw Error();
-  const data=await file.arrayBuffer(), digest=await crypto.subtle.digest('SHA-256',data);
-  if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')!=='a2bd3a1a233bfd499506af8838ca15576b2f74c53972c62e023be851875bdea5')throw Error();
-  if((dirty||el('body').value.trim()&&!p)&&!confirm('با ورود به نسخهٔ کامل، متن این کارگاه بسته می‌شود. ادامه می‌دهید؟'))return;
-  document.open();document.write(new TextDecoder().decode(data));document.close()
- }catch{el('notice').textContent='فایل تأیید نشد. فایل اصلی این نسخه را انتخاب کنید.'}
-};
 })();

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>پژوه‌نگار | تحلیل مضمون</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="core.js"></script><script defer src="work.js"></script>
+<header><b><svg width="35" height="35" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#087568"/><path d="M9 10Q15 9 20 13Q25 9 31 10V27Q25 26 20 30Q15 26 9 27ZM20 13V30" stroke="white" fill="none" stroke-width="2"/></svg>پژوه‌نگار</b><a href="./">نسخهٔ کامل</a></header>
+<main>
+<section class="hero"><small>کارگاه آزاد تحلیل مضمون</small><h1>متن را بخوانید، کد بزنید و به مضمون برسید.</h1><p>متن فارسی یا عربی را وارد کنید. هر سطر را می‌توانید با چند کد به مضمون‌های پایه پیوند دهید.</p>
+<div class="actions"><a class="btn" href="#work">شروع تحلیل</a><button id="sample">مشاهدهٔ نمونه</button></div>
+<svg class="art" viewBox="0 0 300 220" aria-hidden="true"><g fill="none" stroke="#90bdb3"><circle cx="150" cy="110" r="95" stroke-dasharray="3 7"/><path d="M226 112C152 112 155 50 80 50M226 112H55M226 112C152 112 155 172 80 172" stroke-width="2"/></g><g fill="#fff" stroke="#7ab1a3"><rect x="36" y="30" width="100" height="40" rx="12"/><rect x="12" y="92" width="100" height="40" rx="12"/><rect x="36" y="152" width="100" height="40" rx="12"/></g><path stroke="#83afa6" stroke-width="4" stroke-linecap="round" d="M60 45h53M80 55h33M36 107h53M56 117h33M60 167h53M80 177h33"/><circle cx="226" cy="112" r="40" fill="#087568"/><path d="M205 102q11-5 21 3q10-8 21-3v23q-11-5-21 3q-10-8-21-3ZM226 105v23" stroke="white" stroke-width="2" fill="none"/></svg></section>
+<section id="work"><h2>متن پژوهش</h2><p>متن فقط در حافظهٔ این صفحه می‌ماند. پیش از خروج، فایل CSV را بگیرید.</p>
+<form id="source"><textarea id="body" aria-label="متن پژوهش" required rows="5" placeholder="هر عبارت را در یک سطر بنویسید…"></textarea><button class="btn">آماده‌سازی برای کدگذاری</button></form>
+<div id="desk" hidden><label>عبارت<select id="unit"></select></label><p id="quote" dir="auto"></p>
+<form id="coding"><div class="grid"><label>نام کد<input id="code" required maxlength="200" list="known"></label><datalist id="known"></datalist><label>مضمون پایه (اختیاری)<input id="theme" maxlength="200" list="themes"></label><datalist id="themes"></datalist></div><button class="btn">ثبت کد</button></form>
+<h3>کدهای این عبارت</h3><div id="chips"></div><hr><div class="actions"><button id="save">دریافت CSV</button><button id="reset">متن جدید</button></div></div><div role="status" id="status"></div></section>
+</main></html>
