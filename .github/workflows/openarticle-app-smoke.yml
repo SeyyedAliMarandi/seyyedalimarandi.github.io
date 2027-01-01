@@ -87,7 +87,10 @@ jobs:
           timeout 110 adb wait-for-device
           for i in {1..70}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
           adb shell input keyevent 82
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs app.apk
           timeout 75 adb install app.apk
+          timeout 75 adb install -r app.apk
+          echo 'PASS Android clean install and reinstall'
           timeout 40 adb shell am start -W -n io.openarticle.mobile/.Main
           sleep 20
           adb shell dumpsys activity activities >activity.txt
