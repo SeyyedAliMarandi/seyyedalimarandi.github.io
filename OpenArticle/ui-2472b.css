@@ -49,3 +49,27 @@ body :is(button,input,textarea,select,option,label,.brand,.poster-copy,h1,h2,h3,
   #workspace #home-posters .poster-art{align-self:center}
  }
 }
+header .brand #subtitle {display:none!important}
+header .brand h1{margin-block:0!important;line-height:1.55!important}
+header .head-actions{gap:8px!important;align-items:center}
+#workspace :is(.projects-toolbar,.oa-project-controls,.oa-documents) .row{
+ display:flex;flex-wrap:wrap;gap:10px;align-items:stretch
+}
+#workspace :is(.projects-toolbar,.oa-project-controls,.oa-documents) .row>button{
+ flex:1 1 155px;min-height:44px;width:auto!important;margin:0!important;
+ font-size:15px;line-height:1.65;padding:9px 12px;border-radius:12px;justify-content:center
+}
+#workspace :is(.oa-project-controls,.oa-documents,.project-management) h3{
+ font-size:18px;line-height:1.7;margin-block:0 12px
+}
+#workspace:has(.oa-project-controls) .project-management>p:first-of-type,
+#workspace:has(.oa-project-controls) .project-management>h3:first-child,
+#workspace [data-repeated-action]{display:none!important}
+#workspace .oa-documents .row{margin-bottom:12px}
+#workspace .oa-documents>h3{overflow-wrap:anywhere}
+@media(max-width:640px){
+ header .brand #brand-alias{display:none!important}
+ header .brand #brand-name{font-size:18px;white-space:nowrap}
+ header #account-button,header #en{font-size:14px;min-height:40px}
+ #workspace :is(.projects-toolbar,.oa-project-controls,.oa-documents) .row>button{flex-basis:140px;font-size:14px}
+}
