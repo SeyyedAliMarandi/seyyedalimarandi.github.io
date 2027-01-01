@@ -302,3 +302,9 @@ header #subtitle,header #mode-label{display:none}
 }
 @media(max-width:620px){.path-art{display:none}.path-hero .row{display:grid;grid-template-columns:1fr;width:100%}.path-hero button{justify-content:center;width:100%}.path-hero>div{min-width:0;width:100%}.path-hero p{margin-bottom:14px}.path-step p{font-size:13px}.path-hero h2{font-size:23px}}
 @media print{.path-step,.path-nav,#sidebar,header{display:none!important}}
+header .path-nav button,header .path-nav #mobile-nav{color:var(--ink);background:var(--white);border:1px solid var(--line);font-size:14px;font-weight:600;box-shadow:none}
+header .path-nav button:is(:hover,[aria-expanded=true]),header .path-nav #mobile-nav:is(:hover,[aria-expanded=true]){color:white;background:#096c62}
+@media(max-width:900px){
+ header .path-nav{border-top:1px solid var(--line);gap:4px;padding-block:6px}
+ header .path-nav button,header .path-nav #mobile-nav{flex:1;padding:6px 3px;white-space:nowrap;min-width:0;font-size:13px}
+}

@@ -273,7 +273,7 @@ function overview(){
  const route=E('section','','path-list');
  steps.forEach(([key,title,desc],i)=>{
   const b=btn('',()=>go(steps[i][0]));
-  b.replaceChildren(E('small',String(i+1).padStart(2,'0')),E('strong',title),E('span',desc));
+  b.replaceChildren(E('small',(i+1).toLocaleString(lang,{minimumIntegerDigits:2})),E('strong',title),E('span',desc));
   if(active&&i===at)b.classList.add('current');
   if(i>at&&at<2){b.disabled=true;b.title=steps[at][2]}
   route.append(b);
@@ -312,13 +312,13 @@ function layout(){
  const area=E('section','','path-step'),row=E('div','','row');
  const next=at+1,missing=at===0?!p.segments.length:at===1?!p.assignments.length:false;
  const forward=()=>go(steps[next][0]);
- row.append(btn(at?steps[at-1][1]:L('خانه','Home'),()=>go(at?steps[at-1][0]:'overview')));
+ if(at)row.append(btn(steps[at-1][1],()=>go(steps[at-1][0])));
  if(at===0)row.append(btn(L('وارد کردن متن','Paste text'),()=>addDoc(),missing?'primary':'','add'));
  if(at===4)row.append(btn(L('نگارش مقاله','Write article'),()=>go('article'),'primary','article'));
  else if(!missing)row.append(btn(L('بعدی، ','Next · ')+steps[next][1],forward,'primary','arrow'));
  if(at===2&&p.assignments.length)row.append(btn(L('مستقیم به گزارش','Skip to report'),()=>go('report')));
  if(at===1&&p.documents.length>1)row.append(btn(L('انتخاب منبع','Select source'),()=>menu('projects')));
- area.append(append(E('div'),E('small',p.title+' · '+L('مرحلهٔ ','Step ')+(at+1)+L(' از ۵',' of 5')+' · '+steps[at][1]),E('p',steps[at][2])),row);
+ area.append(append(E('div'),E('small',p.title+' · '+L('مرحلهٔ ','Step ')+(at+1).toLocaleString(lang)+L(' از ۵',' of 5')+' · '+steps[at][1]),E('p',steps[at][2])),row);
  root.prepend(area);
 }
 async function bridgeCall(path,data,binary=false){if(!localBridge)throw Error(L('نسخه محلی را با local_server.py اجرا کنید.','Start the local_server.py companion.'));let r=await fetch('/api/'+path,{method:'POST',headers:{'X-OT-Token':localBridge.token,'Content-Type':binary?'application/octet-stream':'application/json'},body:binary?data:JSON.stringify(data)});let j=await r.json();if(!r.ok||j.error)throw Error(j.error||'Request failed');return j.result}
