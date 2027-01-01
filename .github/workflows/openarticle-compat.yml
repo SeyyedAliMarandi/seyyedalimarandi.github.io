@@ -30,7 +30,7 @@ jobs:
           ARCH=x86_64
           if (( API < 29 )); then ARCH=x86; fi
           IMG="system-images;android-$API;google_apis;$ARCH"
-          if [ "$API" = 28 ]; then IMG="system-images;android-28;google_apis;x86_64"; fi
+          if [ "$API" = 28 ]; then IMG="system-images;android-28;default;x86"; fi
           timeout -k 8 240 sdkmanager "emulator" "$IMG"
           test -e "$ANDROID_HOME/emulator/emulator" || exit 1
           export ANDROID_USER_HOME="$HOME/.android"
@@ -46,14 +46,14 @@ jobs:
           emulator -accel-check
           python3 -m pip install --quiet Pillow
           adb start-server
-          emulator -avd test -port 5554 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 3072 >emulator.log 2>&1 &
+          emulator -avd test -port 5554 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 4096 -partition-size 4096 >emulator.log 2>&1 &
           trap 'tail -12 emulator.log; timeout 12 adb emu kill || true' EXIT
           sleep 8
           tail -10 emulator.log
           kill -0 "$!"
           timeout 110 adb wait-for-device
           for i in {1..70}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
-          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard || true
           adb shell svc power stayon true
           adb shell df /data
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs app.apk
@@ -115,6 +115,7 @@ jobs:
             adb logcat -d -s PackageManager:E PackageInstaller:E | tail -15
             timeout 75 adb install -r app.apk
           fi
+          adb shell input keyevent HOME
           adb shell dumpsys package io.openarticle.compat | grep 'versionCode=240704'
           echo 'PASS installation'
           sleep 6
@@ -125,7 +126,7 @@ jobs:
           adb shell dumpsys package io.openarticle.compat | grep versionName
           adb shell dumpsys webviewupdate | grep 'Current WebView' || true
           check_ui() {
-            adb shell input keyevent 82
+            adb shell wm dismiss-keyguard || true
             for n in 1 2 3 4 5; do
               timeout 20 adb shell uiautomator dump /sdcard/qa.xml || continue
               adb pull /sdcard/qa.xml qa.xml
@@ -158,11 +159,14 @@ jobs:
           adb shell am force-stop io.openarticle.compat
           timeout 12 adb shell svc wifi disable || true
           timeout 12 adb shell svc data disable || true
-          sleep 5
-          adb shell input keyevent 82
+          sleep 12
+          adb shell wm dismiss-keyguard || true
           timeout 40 adb shell am start -W -n io.openarticle.compat/.Main
           sleep 20
           if check_ui; then echo 'PASS offline relaunch'; else result=1; fi
+          adb shell dumpsys activity exit-info io.openarticle.compat | head -40 || true
+          adb logcat -d -b crash | tail -50
+          adb logcat -d -b events | grep -E 'io.openarticle.compat|am_kill|am_crash' | tail -40 || true
           if [ "$result" = 0 ]; then echo 'PASS activity and rendered WebView'; fi
 
           exit "$result"
