@@ -62,7 +62,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --max-time 80 --retry 3 --retry-all-errors -fsSL 'https://seyyedalimarandi.github.io/OpenArticle/download/OpenArticle-24.7.2.apk' -o app.apk
+          if ! curl --max-time 60 -fsSL 'https://seyyedalimarandi.github.io/OpenArticle/download/OpenArticle-24.7.2.apk' -o app.apk; then
+            echo '::warning::Pages still pending, testing alternate APK'
+            curl --max-time 60 -fsSL 'https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/download/OpenArticle-24.7.2.apk' -o app.apk
+          else
+            echo 'PASS direct Pages download'
+          fi
           curl --max-time 80 --retry 2 -fsSL 'https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/download/OpenArticle-24.7.1.apk' -o previous.apk
           echo '1047e13b20967facc72d5472d42358654420325de3cfcf1658abe1cf5fe95dc5  previous.apk' | sha256sum -c -
           echo '8fe1c7c025dcd441c0b563403afc89688295f039c41e02b87e5fc0c729a612c8  app.apk' | sha256sum -c -
