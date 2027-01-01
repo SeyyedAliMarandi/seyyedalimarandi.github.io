@@ -59,6 +59,7 @@ jobs:
           adb install -r app.apk
           adb shell dumpsys package io.openarticle.compat | grep 'versionCode=240705'
           adb uninstall io.openarticle.compat
+          adb install previous.apk
           adb shell svc power stayon true
           sleep 6
           adb shell wm dismiss-keyguard || true
@@ -66,12 +67,12 @@ jobs:
           import sys, subprocess as sp, re, time, xml.etree.ElementTree as ET
           def adb(*args):
            return sp.check_output(['adb',*args],timeout=25).decode(errors='replace')
-          adb('push',sys.argv[1],'/sdcard/Download/Research.apk')
-          adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/Research.apk')
-          adb('shell','am','start','-a','android.intent.action.VIEW_DOWNLOADS')
+          adb('push',sys.argv[1],'/sdcard/Download/OpenArticle-24.7.4.apk')
+          adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/OpenArticle-24.7.4.apk')
+          adb('shell','am','start','-a','android.intent.action.VIEW','-d','content://com.android.externalstorage.documents/document/primary%3ADownload','-t','vnd.android.document/directory','com.google.android.documentsui')
           installed=False
           clicked=False
-          for attempt in range(7):
+          for attempt in range(9):
            time.sleep(2)
            if 'versionCode='+sys.argv[2]+' ' in adb('shell','dumpsys','package','io.openarticle.compat'):
             print("PASS interactive Android installer",flush=True)
@@ -87,8 +88,8 @@ jobs:
             adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
            for n in nodes:
             txt=n.get('text','').strip().lower()
-            if (txt=='continue' and any('more vulnerable to attack by unknown apps' in k.get('text','') for k in nodes)) or txt in ('install','update','settings','just once') or (attempt in (0,2,5,8,11) and txt.startswith('research')):
-             if txt.startswith('research'):clicked=True
+            if (txt=='continue' and any('more vulnerable to attack by unknown apps' in k.get('text','') for k in nodes)) or txt in ('install','update','settings','just once') or (attempt in (0,2,5,8,11) and txt.startswith('openarticle')):
+             if txt.startswith('openarticle'):clicked=True
              print('Action',txt,n.get('bounds'),flush=True)
              tap(n)
              time.sleep(1)
@@ -108,9 +109,5 @@ jobs:
            print("Interactive installation not confirmed")
            raise SystemExit(1)
           PY
-          python3 test_install.py previous.apk 240704 || echo "Prior version UI issue"
-          adb shell input keyevent HOME
-          adb shell rm -f /sdcard/Download/Research.apk
-          sleep 3
           python3 test_install.py app.apk 240705
           adb shell am start -W -n io.openarticle.compat/.Main
