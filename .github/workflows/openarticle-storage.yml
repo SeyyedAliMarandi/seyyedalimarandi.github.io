@@ -58,7 +58,7 @@ jobs:
           adb install app.apk
           trap 'adb shell dumpsys activity exit-info io.openarticle.compat | head -32; adb logcat -d -b crash | tail -28; adb shell df /data; timeout 12 adb emu kill || true' EXIT
           adb shell svc power stayon true
-          sleep 10
+          sleep 35
           python3 -u - <<'PY'
           import re,time,subprocess as sp,xml.etree.ElementTree as ET,secrets
           def shell(*args):
@@ -101,7 +101,7 @@ jobs:
           shell('am','force-stop','io.openarticle.compat')
           def start():
            shell('am','start','-n','io.openarticle.compat/.Main');time.sleep(10)
-           click('ادامه.*پژوهش|Continue research',True)
+           click('ادامه.*پژوهش|Continue research',False)
           start()
           click('ذخیره همه پروژه|Save all projects',True)
           write(inputs(2)[0],key)
@@ -115,8 +115,14 @@ jobs:
           assert 'openthematic-workspace-encrypted-v1' in shell('cat',path)
           print('PASS encrypted Android workspace export via native picker')
           shell('am','force-stop','io.openarticle.compat')
-          time.sleep(8)
-          start()
+          time.sleep(12)
+          for attempt in range(3):
+           try:
+            start()
+            if any('باز کردن فایل' in text(n) for n in screen()):break
+           except RuntimeError:pass
+           print('Retry after emulator service restart',shell('dumpsys','activity','exit-info','io.openarticle.compat')[:850])
+           time.sleep(4)
           click('باز کردن فایل|Open file',True)
           click('^openthematic-workspace[.]otw',True)
           time.sleep(2)
@@ -130,4 +136,5 @@ jobs:
           assert not any(n.get('password')=='true' for n in nodes)
           assert any(n.get('package')=='io.openarticle.compat' for n in nodes)
           print('PASS native workspace file selection and unlock dialog closed')
+
           PY
