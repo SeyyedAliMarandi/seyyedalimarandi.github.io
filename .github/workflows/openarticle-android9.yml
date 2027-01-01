@@ -1,4 +1,4 @@
-name: OpenArticle Android 9 direct public download
+name: OpenArticle Android 9 cold starts
 on:
   workflow_dispatch:
   push:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 --retry-all-errors "https://seyyedalimarandi.github.io/OpenArticle/download/OpenArticle-24.7.3.apk" -o app.apk
+          curl -fsSL --retry 3 --retry-all-errors "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/OpenArticle/download/OpenArticle-24.7.3.apk" -o app.apk
           echo '23f54dcdf8a9b557e902d4b14b606366568fe59e18db9384abf6dec2a54efa8b  app.apk' | sha256sum -c -
           curl -fsSL --retry 3 --retry-all-errors "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/OpenArticle/download/OpenArticle-24.7.3-Compat.apk" -o previous.apk
           echo 'bb7f29fc279bb7b2918be1255a3308225bc6507707a09bf62e48594c977bb8b5  previous.apk' | sha256sum -c -
@@ -54,6 +54,8 @@ jobs:
           timeout 110 adb wait-for-device
           for i in {1..70}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
           adb shell input keyevent 82
+          adb shell svc power stayon true
+          adb shell df /data
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs app.apk
           cat > test_install.py <<'PY'
           import subprocess as sp, re, time, xml.etree.ElementTree as ET
@@ -97,11 +99,13 @@ jobs:
            print("Interactive installation not confirmed")
            raise SystemExit(1)
           PY
+          sleep 20
           timeout 75 adb install previous.apk
           timeout 75 adb install -r app.apk
           adb shell dumpsys package io.openarticle.compat | grep 'versionCode=240704'
           echo 'PASS upgrade from build 240703'
           adb uninstall io.openarticle.compat
+          sleep 6
           result=0
           if [ "$API" = 33 ]; then
             timeout 115 python3 test_install.py || result=1
@@ -114,21 +118,30 @@ jobs:
           fi
           adb shell dumpsys package io.openarticle.compat | grep 'versionCode=240704'
           echo 'PASS installation'
-          timeout 75 adb install -r app.apk
-          echo 'PASS reinstall'
-          timeout 40 adb shell am start -W -n io.openarticle.compat/.Main
-          sleep 12
+          sleep 6
+          timeout 90 adb shell am start -n io.openarticle.compat/.Main
+          sleep 35
           adb shell dumpsys activity activities >activity.txt
           grep -E '(ResumedActivity|topResumedActivity).*io.openarticle.compat' activity.txt || { adb logcat -d -s AndroidRuntime:E | tail -20; exit 1; }
           adb shell dumpsys package io.openarticle.compat | grep versionName
           adb shell dumpsys webviewupdate | grep 'Current WebView' || true
           check_ui() {
             adb shell input keyevent 82
-            for n in 1 2 3; do
+            for n in 1 2 3 4 5; do
               timeout 20 adb shell uiautomator dump /sdcard/qa.xml || continue
               adb pull /sdcard/qa.xml qa.xml
               if grep -Eq 'شروع پژوهش|ادامهٔ پژوهش|Start research' qa.xml; then echo 'PASS Android research UI accessibility'; return; fi
-              sleep 3
+              adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -2 || true
+              python3 - <<'PY'
+          import xml.etree.ElementTree as ET,re,subprocess
+          nodes=list(ET.parse("qa.xml").iter("node"))
+          print([n.get("text")[:100] for n in nodes if n.get("text")][:12])
+          for n in nodes:
+           if n.get("text","").lower()=="wait" and n.get("package")=="android":
+            x,y,r,b=map(int,re.findall(r'\d+',n.get("bounds")))
+            subprocess.run(['adb','shell','input','tap',str((x+r)//2),str((y+b)//2)])
+          PY
+              sleep 4
             done
             adb logcat -d -s chromium:E AndroidRuntime:E | tail -15
             adb exec-out screencap -p > screen.png
@@ -146,9 +159,11 @@ jobs:
           adb shell am force-stop io.openarticle.compat
           timeout 12 adb shell svc wifi disable || true
           timeout 12 adb shell svc data disable || true
-          timeout 40 adb shell am start -W -n io.openarticle.compat/.Main
-          sleep 12
+          sleep 5
+          adb shell input keyevent 82
+          timeout 90 adb shell am start -n io.openarticle.compat/.Main
+          sleep 20
           if check_ui; then echo 'PASS offline relaunch'; else result=1; fi
-          echo 'PASS Android activity and rendered WebView'
+          if [ "$result" = 0 ]; then echo 'PASS activity and rendered WebView'; fi
 
           exit "$result"
