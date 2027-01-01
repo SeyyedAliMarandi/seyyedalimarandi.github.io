@@ -119,16 +119,7 @@ jobs:
           start()
           click('باز کردن فایل|Open file',True)
           click('openthematic-workspace|[.]otw',True)
-          click('^OK$|^تأیید
-          write(inputs(1)[0],key)
-          click('^تأیید$|^Confirm$')
-          time.sleep(4)
-          nodes=screen()
-          assert not any(n.get('password')=='true' for n in nodes)
-          assert any(n.get('package')=='io.openarticle.compat' for n in nodes)
-          print('PASS native workspace file selection and unlock dialog closed')
-          PY
-)
+          click('^OK$|^تأیید$')
           write(inputs(1)[0],key)
           click('^تأیید$|^Confirm$')
           time.sleep(4)
