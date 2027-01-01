@@ -53,24 +53,24 @@ jobs:
           kill -0 "$!"
           timeout 110 adb wait-for-device
           for i in {1..70}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
-          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard || true
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs app.apk
-          adb install previous.apk
+          adb shell wm density 320
           adb shell svc power stayon true
           sleep 30
-          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard || true
           cat > test_install.py <<'PY'
-          import subprocess as sp, re, time, xml.etree.ElementTree as ET
+          import sys, subprocess as sp, re, time, xml.etree.ElementTree as ET
           def adb(*args):
            return sp.check_output(['adb',*args],timeout=25).decode(errors='replace')
-          adb('push','app.apk','/sdcard/Download/OpenArticle-24.7.4.apk')
-          adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/OpenArticle-24.7.4.apk')
+          adb('push',sys.argv[1],'/sdcard/Download/OpenArticle.apk')
+          adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/OpenArticle.apk')
           adb('shell','am','start','-a','android.intent.action.VIEW_DOWNLOADS')
           installed=False
           clicked=False
-          for attempt in range(18):
+          for attempt in range(12):
            time.sleep(2)
-           if 'versionCode=240705 ' in adb('shell','dumpsys','package','io.openarticle.compat'):
+           if 'versionCode='+sys.argv[2]+' ' in adb('shell','dumpsys','package','io.openarticle.compat'):
             print("PASS interactive Android installer",flush=True)
             installed=True
             break
@@ -88,6 +88,8 @@ jobs:
              if txt.startswith('openarticle'):clicked=True
              print('Action',txt,n.get('bounds'),flush=True)
              tap(n)
+             time.sleep(1)
+             print([l for l in adb('logcat','-d','-t','300').splitlines() if 'START u' in l or 'ActivityTaskManager' in l or 'INSTALL_FAILED' in l][-6:])
              break
            else:
             if any('allow from this source' in n.get('text','').lower() for n in nodes):
@@ -103,5 +105,8 @@ jobs:
            print("Interactive installation not confirmed")
            raise SystemExit(1)
           PY
-          python3 test_install.py
+          python3 test_install.py previous.apk 240704
+          adb shell input keyevent HOME
+          adb shell rm /sdcard/Download/OpenArticle.apk
+          python3 test_install.py app.apk 240705
           adb shell am start -W -n io.openarticle.compat/.Main
