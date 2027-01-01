@@ -73,7 +73,7 @@ $('#cancel').onclick=()=>{if(!$('#confirm').disabled)$('#modal').close()};
 function guard(){return !dirty||confirm(L('تغییرات ذخیره نشده‌اند. ادامه می‌دهید؟','Unsaved changes. Continue?'))}
 function go(v){view=v;render()}
 function newProject(){startNamed()}
-function init(next,unsaved=false){activeTheme='';p=OT.validate(next);if(p.article)OTArticle.validate(p.article);OT.pruneReviews(p);p.settings??=OT.empty().settings;p.translations??={};lang=p.settings.language==='en'?'en':'fa';imageResult=null;chartTitle='';chartDataset='frequency';aiChoices=[];aiTarget=null;doc=null;segment=p.segments[0]?.id||null;coder='A';query='';retrievalQuery='';retrievalCode='';memoOnly=false;retrievalPage='';retrievalGroup='';matrixMode='page';view=p.segments.length?'coding':'sources';dirty=unsaved;render();status(L('پروژه باز شد','Project opened'))}
+function init(next,unsaved=false){activeTheme='';p=OT.validate(next);if(p.article)OTArticle.validate(p.article);OT.pruneReviews(p);p.settings??=OT.empty().settings;p.translations??={};lang=p.settings.language==='en'?'en':'fa';imageResult=null;chartTitle='';chartDataset='frequency';aiChoices=[];aiTarget=null;doc=null;segment=p.segments[0]?.id||null;coder='A';query='';retrievalQuery='';retrievalCode='';memoOnly=false;retrievalPage='';retrievalGroup='';matrixMode='page';view=p.segments.length?'coding':p.documents.length?'sources':p.article?.fields.analysis?'sources':'design';dirty=unsaved;render();status(L('پروژه باز شد','Project opened'))}
 function addDoc(initial='',filename=''){let name=field(L('نام منبع','Document title'),filename),citation=field(L('مشخصات کتاب‌شناختی','Bibliographic reference')),year=field(L('سال انتشار','Year')),type=select(L('نوع منبع','Source type'),[['',L('نامشخص','Unspecified')],['book',L('کتاب','Book')],['article',L('مقاله','Article')],['interview',L('مصاحبه','Interview')],['policy',L('سند','Policy document')],['other',L('سایر','Other')]]),body=field(L('متن؛ هر بند در یک خط','Text; one segment per line'),initial,'textarea');modal(L('افزودن منبع','Add document'),[name,citation,year,type,body],(n,c,y,k,t)=>{doc=OT.addDoc(p,n,t,{citation:c,year:y,sourceType:k}).id;segment=p.segments.find(s=>s.doc===doc)?.id;view='coding';changed()})}
 function editSource(d){const keys=['title','citation','year','sourceType','authors','publisher','journal','volume','issue','pages','doi','url'],labels=[L('عنوان','Title'),L('مشخصات کتاب‌شناختی','Bibliographic reference'),L('سال','Year'),L('نوع منبع','Source type'),L('نویسندگان (نام خانوادگی، نام؛ نویسندگان جدا از هم با ؛)','Authors; family, given; separate authors with ; or ؛'),L('ناشر','Publisher'),L('نشریه','Journal'),L('جلد','Volume'),L('شماره','Issue'),L('صفحات','Pages'),'DOI','URL'];const fields=keys.map((k,i)=>field(labels[i],d[k]||''));modal(L('ویرایش منبع','Edit source'),fields,(...values)=>{let meta=Object.fromEntries(keys.map((k,i)=>[k,values[i].trim()]));if(!meta.title||meta.title.length>500||meta.year.length>20||meta.sourceType.length>100||meta.doi.length>300||meta.citation.length>2000||meta.url.length>2000||keys.slice(4,10).some(k=>meta[k].length>1000))throw Error(L('فیلد نامعتبر','Invalid field'));Object.assign(d,meta);changed()})}
 function editSegment(s){if(s.origin||p.segments.some(x=>x.origin?.segment===s.id)){status(L('متن دارای پیوند نقل‌قول است؛ برای حفظ صحت شواهد ابتدا نقل‌قول‌ها را حذف کنید.','Linked quotations protect this text; remove them before editing.'),true);return}let ref=field(L('ارجاع','Reference'),s.ref),body=field(L('متن عبارت','Segment text'),s.text,'textarea');modal(L('ویرایش عبارت','Edit segment'),[ref,body],(r,b)=>{if(b!==s.text&&p.translations?.[s.id]&&!confirm(L('با تغییر متن، ترجمه ماشین قبلی حذف می‌شود. ادامه؟','Changing the text removes its old machine translation. Continue?')))throw Error(L('ویرایش لغو شد','Edit cancelled'));OT.editSegment(p,s.id,r,b);changed()})}
@@ -118,28 +118,29 @@ async function importFiles(fs,target='sources'){if(!fs.length||importing)return;
 function importStrip(target=view){const strip=E('div','','import-strip');strip.append(append(E('span','','import-strip-label'),icon('import'),E('span',L('افزودن سند به پروژه','Add a document to this project'))),append(E('div','','row'),btn(L('بارگذاری فایل','Import file'),()=>pickFiles(target),'','import'),btn(L('افزودن متن','Add text'),()=>addDoc(),'','add'),btn(L('فضای ابری','Cloud storage'),()=>go('cloud'),'','cloud')));return strip}
 function uploadDrop(target=view){const box=E('div','','upload-drop');box.append(icon('import'),E('strong',L('فایل‌های خود را اینجا رها کنید','Drop files here')),E('p',L('TXT، MD، CSV، RIS، JSON؛ PDF، DOCX و XLSX با رابط محلی','TXT, MD, CSV, RIS, JSON; PDF, DOCX and XLSX with the local companion'),'muted'),btn(L('انتخاب فایل','Choose files'),()=>pickFiles(target),'primary','import'));box.addEventListener('dragover',e=>{e.preventDefault();box.classList.add('dragging')});box.addEventListener('dragleave',()=>box.classList.remove('dragging'));box.addEventListener('drop',e=>{e.preventDefault();box.classList.remove('dragging');importFiles([...e.dataTransfer.files],target)});return box}
 const STEPS=[
- ['overview','آغاز پژوهش','Start research','ابتدا یک پروژه تازه بسازید، یا نمونه مقاله را برای تمرین باز کنید.','Create a new project or try the published article for practice.'],
- ['sources','گردآوری و ورود منابع','Collect and import sources','اسناد و منابع را اضافه کنید. مشخصات کتاب‌شناختی و شماره صفحات را بررسی کنید.','Import documents and check their bibliographic details and page references.'],
- ['coding','فیش‌برداری و کدگذاری','Extract evidence and code','عبارت مورد نظر را انتخاب کنید، کد بسازید، آن را اعمال کنید و یادداشت بنویسید.','Select an excerpt, create and apply a code, and write a memo.'],
- ['themes','ساخت شبکه مضامین','Build a theme network','کدها را به مضمون‌های پایه، سازمان‌دهنده و فراگیر پیوند دهید.','Link codes to basic, organizing and global themes.'],
- ['analytics','تحلیل و بازبینی','Analyze and review','فراوانی، ماتریس کدها و توافق کدگذاران را بررسی کنید.','Review frequencies, code matrix, and independent coder agreement.'],
- ['report','نگارش و خروجی','Write and export','ارجاعات را تنظیم کنید و از گزارش و پروژه خروجی بگیرید.','Format citations and export reports and a project backup.']
+ ['design','طراحی','Design','مسئله، هدف و پرسش را بنویسید.','Define your problem, goals and question.'],
+ ['method','روش','Method','خوانش و مراحل تحلیل را مشخص کنید.','Choose and explain your approach.'],
+ ['sources','منابع پژوهش','Sources','متن و مشخصات منبع را وارد کنید.','Add your sources and text.'],
+ ['coding','تحلیل','Analysis','عبارت‌ها را کدگذاری و مضامین را سازمان‌دهی کنید.','Code passages and organize themes.'],
+ ['review','بازبینی','Review','شواهد و موارد ناقص را بررسی کنید.','Inspect evidence and missing links.'],
+ ['article','نگارش','Writing','پاسخ‌های پیشین را در مقاله بازبینی کنید.','Review previous answers in the manuscript.'],
+ ['report','خروجی','Export','گزارش بگیرید و پروژه را ذخیره کنید.','Export your report and save the project.']
 ];
 function guide(){
  root.append(E('h2',L('راهنمای گام‌به‌گام پژوهش','Step-by-step research guide')));
  const steps=E('div','','guide-steps');
- const ready=[Boolean(p.documents.length),Boolean(p.documents.length&&p.segments.length),Boolean(p.assignments.length),Boolean(p.themes.length),Boolean(p.reviewed.length),false];
+ const ready=[p.article?.fields.questions,p.article?.fields.analysis,p.segments.length,p.assignments.length,p.reviewed.length,p.article?.confirmed?.title,false];
  STEPS.forEach(([key,fa,en],i)=>{const b=btn(L(fa,en),()=>{guideStep=i;render()},'guide-step'+(guideStep===i?' active':''),ready[i]?'check':key);b.setAttribute('aria-current',guideStep===i?'step':'false');steps.append(b)});
  root.append(steps);
  const [key,fa,en,desc,descEn]=STEPS[guideStep];const panelEl=panel(L('مرحله ','Step ')+(guideStep+1)+' / '+STEPS.length+' — '+L(fa,en));panelEl.classList.add('guide-panel');
  panelEl.append(E('p',L(desc,descEn),'muted'));
  const prog=E('progress');prog.max=STEPS.length;prog.value=guideStep+1;prog.setAttribute('aria-label',L('موقعیت در راهنما','Guide position'));panelEl.append(prog);
- const row=E('div','','row');row.append(btn(L('رفتن به ابزار این مرحله','Open this research tool'),()=>go(key),'primary',key));
+ const row=E('div','','row');row.append(btn(L('شروع این مرحله','Open this research tool'),()=>go(key),'primary',key));
  if(guideStep===0){row.append(btn(L('پروژه جدید','New project'),newProject,'','add'),btn(L('تمرین با مقاله','Try article sample'),loadDemo,'','sample'))}
- if(guideStep===1){panelEl.append(uploadDrop('guide'));row.append(btn(L('فضای ابری','Cloud storage'),()=>go('cloud'),'','cloud'))}
- if(guideStep===2)row.append(btn(L('فیش‌ها و بازیابی','Evidence cards'),()=>go('retrieval'),'','retrieval'));
+ if(guideStep===2){panelEl.append(uploadDrop('guide'));row.append(btn(L('فضای ابری','Cloud storage'),()=>go('cloud'),'','cloud'))}
+ if(guideStep===3)row.append(btn(L('فیش‌ها و بازیابی','Evidence cards'),()=>go('retrieval'),'','retrieval'));
  if(guideStep===4)row.append(btn(L('ماتریس کدها','Code matrix'),()=>go('matrix'),'','matrix'),btn(L('توافق کدگذاران','Coder agreement'),()=>go('agreement'),'','agreement'));
- if(guideStep===5)row.append(btn(L('ارجاعات','Citations'),()=>go('citations'),'','citations'),btn(L('ذخیره رمزگذاری‌شده','Encrypted save'),()=>$('#save').click(),'','save'));
+ if(guideStep===6)row.append(btn(L('ارجاعات','Citations'),()=>go('citations'),'','citations'),btn(L('ذخیره رمزگذاری‌شده','Encrypted save'),()=>$('#save').click(),'','save'));
  panelEl.append(row);const nav=E('div','','guide-nav'),prev=btn(L('مرحله قبل','Previous step'),()=>{guideStep--;render()}),next=btn(guideStep===STEPS.length-1?L('پایان راهنما','Finish guide'):L('مرحله بعد','Next step'),()=>{if(guideStep===STEPS.length-1)go('overview');else{guideStep++;render()}},'primary');prev.disabled=guideStep===0;nav.append(prev,next);panelEl.append(nav);root.append(panelEl);
  const faq=panel(L('راهنمای سریع ابزارها','Tool reference'));
  for(const [key,fa,en,desc,descEn] of [...STEPS,['retrieval','فیش‌ها و بازیابی','Evidence retrieval','شواهد را با فیلتر کد، منبع، صفحه و یادداشت بازیابی کنید.','Filter excerpts by code, source, page and memo.'],['cloud','حساب گوگل و فضای ابری','Google account & cloud','برای اتصال واقعی، رابط محلی و تنظیم OAuth لازم است؛ بکاپ رمزگذاری‌شده را قبل از بستن صفحه ذخیره کنید.','Real connection requires the local companion and OAuth setup. Save an encrypted backup before closing.']]){let section=E('details','','guide-detail');section.append(append(E('summary'),icon(key),E('span',L(fa,en))),E('p',L(desc,descEn),'muted'),btn(L('باز کردن ابزار','Open tool'),()=>go(key),'',key));faq.append(section)}root.append(faq)
@@ -151,7 +152,7 @@ function cloud(){
  const box=panel(L('اتصال به حساب گوگل','Connect a Google account')),out=E('div','','cloud-status'),files=E('div','','cloud-files'),actions=E('div','','row');
  box.append(E('p',L('گوگل برای اتصال حساب و Google Drive استفاده می‌شود. حساب و داده‌ها خصوصی‌اند؛ نرم‌افزار عمومی هیچ حساب یا سندی را خودکار ذخیره نمی‌کند.','Google provides account identity and Drive access. The public application does not automatically store accounts or documents.'),'muted'),out,actions);root.append(box,files);
  const notice=panel(L('حریم خصوصی و تنظیم اتصال','Privacy and connection setup'));notice.append(E('p',L('نسخه وب GitHub ایستا است و سرور حساب کاربری مستقل ندارد. برای اتصال امن گوگل، برنامه محلی را با OAuth مخصوص Desktop و Drive API فعال کنید. کلیدها فقط در محیط محلی نگه داشته شوند؛ هرگز در GitHub قرار نگیرند.','The static GitHub version has no independent account server. For Google access, enable the local companion with a Desktop OAuth client and Drive API. Keep credentials local; never commit them.'),'muted'),E('p',L('محدوده دسترسی فقط فایل‌های ایجاد یا مجازشده برای این برنامه است. توکن در حافظه رابط محلی نگهداری می‌شود و با قطع اتصال یا پایان نشست پاک می‌شود.','Access is limited to app-authorized files. The token stays in local companion memory and clears on disconnect or session end.'),'muted'));
- const docs=E('a',L('راهنمای پیکربندی فضای ابری','Cloud configuration guide'),'article-link');docs.href='https://github.com/SeyyedAliMarandi/OpenThematic/blob/main/docs/GOOGLE-DRIVE.md';docs.target='_blank';docs.rel='noopener noreferrer';notice.append(docs);root.append(notice);
+ const docs=E('a',L('راهنمای پیکربندی فضای ابری','Cloud configuration guide'),'article-link');docs.href='https://github.com/SeyyedAliMarandi/OpenThematic/blob/main/workspace/docs/GOOGLE-DRIVE.md';docs.target='_blank';docs.rel='noopener noreferrer';notice.append(docs);root.append(notice);
  async function refresh(){out.replaceChildren(E('p',L('در حال بررسی اتصال…','Checking connection…'),'muted'));actions.replaceChildren();files.replaceChildren();
  if(!localBridge){out.replaceChildren(E('p',L('رابط محلی فعال نیست؛ در نسخه وب می‌توانید همچنان فایل را از دستگاه وارد کنید.','Local companion is not active. You can still import files from your device in the web version.'),'notice'));actions.append(btn(L('بارگذاری از دستگاه','Import from device'),()=>pickFiles('cloud'),'primary','import'));return}
  try{const state=await bridgeCall('drive/status',{});out.replaceChildren(E('p',state.connected?L('متصل: ','Connected: ')+state.email:state.configured?L('آماده اتصال؛ حساب گوگل را انتخاب کنید.','Ready to connect: choose your Google account.'):L('OAuth گوگل هنوز پیکربندی نشده است.','Google OAuth has not been configured.'),'notice'));
@@ -236,19 +237,75 @@ function themeStudio(){
 }
 function journey(){
  return [
- ['sources',L('ورود متن','Sources'),L('متن را وارد کنید یا یک سند بارگذاری کنید.','Paste text or import a document.')],
- ['coding',L('کدگذاری','Coding'),L('یک عبارت را انتخاب کنید و کد مرتبط را به آن بدهید.','Choose a passage and assign a code.')],
- ['themes',L('مضامین','Themes'),L('کدها را به مضمون‌ها پیوند دهید و شواهد هر مسیر را ببینید.','Connect codes to themes and trace the evidence.')],
- ['agreement',L('بازبینی','Review'),L('در پژوهش گروهی، نظر دو کدگذار را مقایسه کنید. این مرحله اختیاری است.','For team studies, compare independent reviews. This step is optional.')],
- ['report',L('گزارش','Report'),L('شواهد را بررسی کنید و گزارش بگیرید یا مقاله بنویسید.','Check your evidence and export a report or write a paper.')]
+ ['design',L('طراحی','Design'),L('مسئله، هدف و پرسش اصلی پژوهش را مشخص کنید.','Define the problem, objectives and research question.')],
+ ['method',L('روش','Method'),L('خوانش تحلیل مضمون و شیوهٔ گردآوری داده‌ها را ثبت کنید.','Document your approach and data collection plan.')],
+ ['sources',L('منابع پژوهش','Sources'),L('برای کدگذاری، متن را وارد کنید یا فایل بارگذاری کنید.','Paste text or import a document for coding.')],
+ ['coding',L('تحلیل','Analysis'),L('عبارت را انتخاب کنید، کد بدهید و به مضمون پیوند بزنید.','Select a passage, code it and connect it to a theme.')],
+ ['review',L('بازبینی','Review'),L('شواهد، پوشش کدها و مسیرهای ناقص را بررسی کنید.','Check evidence coverage and incomplete paths.')],
+ ['article',L('نگارش','Writing'),L('یافته‌های پژوهش را با ارجاع به شواهد بنویسید.','Write up the findings with supporting evidence.')],
+ ['report',L('خروجی','Export'),L('گزارش پژوهش یا نسخهٔ پشتیبان پروژه را دریافت کنید.','Export the research report or back up your project.')]
  ];
 }
 function suggested(){
- if(!p.segments.length)return 0;
- if(!p.assignments.length)return 1;
- const linked=new Set(p.codes.filter(c=>c.theme).map(c=>c.id));
- if(p.assignments.some(a=>!linked.has(a.code))||p.themes.some(t=>t.level!=='global'&&!t.parent))return 2;
- return p.assignments.some(a=>a.coder==='B')&&!OT.agreementReport(p,'original').both?3:4;
+ if(p.assignments.length)return 4;
+ if(p.segments.length)return 3;
+ if(p.documents.length||p.article?.fields.analysis)return 2;
+ return p.article?.fields.questions?1:0;
+}
+function planEditor(method){
+ const fields=method?['collection','analysis','methodSource','application','validity']:['problem','objectives','questions'];
+ const box=panel(method?L('روش تحلیل مضمون','Thematic analysis plan'):L('طرح پژوهش','Study design'));
+ box.classList.add('plan-sheet');
+ box.append(E('p',L('هر پاسخ در بخش متناظر مقاله ثبت می‌شود. برای نگهداری پس از خروج، پروژه را ذخیره کنید.','Answers feed directly into your manuscript. Save the project before closing.'),'muted'));
+ const combined=!method&&p.article?.introMode==='integrated';
+ const items=combined?['introText']:fields;
+ let current=Math.max(0,items.findIndex(k=>!(combined?p.article.introText:p.article?.fields[k])?.trim()));
+ const host=E('div'),tabs=E('div','','plan-tabs');
+ function draw(){
+  tabs.replaceChildren();host.replaceChildren();
+  const title=k=>combined?L('مقدمه یکپارچه','Integrated introduction'):OTArticle.steps.find(s=>s.id===k).labels[lang];
+  items.forEach((key,i)=>{const b=btn(title(key),()=>{current=i;draw()},current===i?'active':'');if(current===i)b.setAttribute('aria-current','step');tabs.append(b)});
+  const k=items[current],f=field(title(k),combined?p.article.introText:p.article?.fields[k]||'','textarea');
+  f.input.maxLength=100000;f.input.dir='auto';f.input.rows=6;
+  f.input.placeholder=combined?L('مسئله، هدف و پرسش‌ها را بنویسید.','Describe your problem, goals and questions.'):OTArticle.steps.find(s=>s.id===k).help[lang];
+  f.input.oninput=()=>{
+   if(!p.article)OTArticle.state(p).language=lang;
+   if(combined)p.article.introText=f.input.value;else OTArticle.update(p,k,f.input.value);
+   dirty=true;updateSaveState();
+  };
+  if(k==='analysis'){
+   const prompt=select(L('راهنمای انتخاب خوانش','Approach guide'),[['',L('انتخاب کنید','Choose an approach')],['network',L('شبکه‌های مضمونی اتراید–استرلینگ','Attride-Stirling thematic networks')],['reflexive',L('تحلیل مضمون بازاندیشانه براون و کلارک','Braun and Clarke reflexive analysis')],['custom',L('خوانش دیگر','Other approach')]]);
+   const hint=E('p','','muted');
+   prompt.input.onchange=()=>{
+    const v=prompt.input.value;
+    hint.textContent=v==='network'?L('از کدها به مضامین پایه، سازمان‌دهنده و فراگیر برسید.','Organize codes into basic, organizing and global themes.'):v==='reflexive'?L('نقش پژوهشگر را در تفسیر توضیح دهید. توافق کدگذاران الزامی نیست.','Explain your interpretive role. Inter-coder agreement is optional.'):L('رویه و مبنای انتخاب خود را شرح دهید.','Explain your procedure and rationale.');
+    if(v&&v!=='custom'){
+     const name=prompt.input.selectedOptions[0].textContent;
+     if(!f.input.value||f.input.value===f.input.dataset.suggestion){f.input.value=name;f.input.dataset.suggestion=name;f.input.oninput()}
+    }
+   };host.append(prompt.box,hint);
+  }
+  const row=E('div','','row');
+  if(current)row.append(btn(L('قبلی','Previous'),()=>{current--;draw()}));
+  row.append(btn(current+1===items.length?(method?L('ورود به منابع پژوهش','Continue to sources'):L('انتخاب روش','Choose method')):L('پرسش بعدی','Next question'),()=>{if(current+1<items.length){current++;draw()}else go(method?'sources':'method')},'primary','arrow'));
+  host.append(f.box,row);
+ }
+ box.append(tabs,host);draw();root.append(box);
+}
+function reviewDesk(){
+ const facts=OT.themeDiagnostics(p,coder),coverage=OT.agreementReport(p,'original');
+ const box=panel(L('بازبینی شواهد','Evidence review'));
+ box.append(E('p',L('کدگذار فعال ','Active coder ')+coder),coderButtons());
+ for(const [fa,en,n,key] of [
+ ['عبارت‌های اصلی بدون کد','Uncoded passages',facts.uncodedRoots.length,'coding'],
+ ['کدهای بدون تعریف','Undefined codes',facts.undefinedCodes.length,'advanced'],
+ ['کدهای بدون مضمون','Unlinked codes',facts.unassignedCodes.length,'themes'],
+ ['مضامین بدون والد','Themes missing a parent',facts.orphanThemes.length,'themes'],
+ ['بازبینی مشترک دو کدگذار','Joint review coverage',coverage.both+' / '+coverage.total,'agreement']]){
+  const item=btn('',()=>go(key),'audit-line');item.replaceChildren(E('span',L(fa,en)),E('strong',String(n)),icon('arrow'));box.append(item)
+ }
+ box.append(E('p',L('توافق دو کدگذار اختیاری است. شمارش موارد به‌تنهایی اعتبار علمی یافته‌ها را نشان نمی‌دهد.','Dual review is optional. Counts alone do not establish validity.'),'muted'));
+ root.append(box,tracePanel());
 }
 function startNamed(){
  if(!switchingAllowed())return;
@@ -256,7 +313,7 @@ function startNamed(){
  name.input.required=true;name.input.maxLength=200;
  modal(L('شروع تحلیل مضمون','Start thematic analysis'),[name],value=>{
   if(!value.trim())throw Error(L('نام پروژه را وارد کنید.','Enter a name.'));
-  const next=OT.empty();next.title=value.trim();next.settings={...config()};openProject(next);go('sources');
+  const next=OT.empty();next.title=value.trim();next.settings={...config()};openProject(next);
  });
 }
 function overview(){
@@ -275,7 +332,7 @@ function overview(){
   const b=btn('',()=>go(steps[i][0]));
   b.replaceChildren(E('small',(i+1).toLocaleString(lang,{minimumIntegerDigits:2})),E('strong',title),E('span',desc));
   if(active&&i===at)b.classList.add('current');
-  if(i>at&&at<2){b.disabled=true;b.title=steps[at][2]}
+  
   route.append(b);
  });
  root.append(E('h2',L('مسیر پژوهش','Research process'),'section-title'),route);
@@ -290,6 +347,7 @@ function menu(mode){
  for(const id of ['mobile-nav','project-menu']){
   const b=$('#'+id);b.setAttribute('aria-expanded',String(mode===(id==='mobile-nav'?'tools':'projects')));
  }
+ $('#route-strip').hidden=open||view==='overview';
  if(open){
   const search=$('#find-tool');search.value='';search.oninput();
   window.scrollTo(0,0);
@@ -306,20 +364,99 @@ function layout(){
  const wasOpen=!$('#sidebar').hidden;menu('');
  if(root.dataset.screen!==view||wasOpen){window.scrollTo(0,0);root.scrollTop=0}
  root.dataset.screen=view;
+ framePage();
+}
+function framePage(){
+ const groups=[['design','guide'],['method'],['sources','integrations','translation'],['coding','themes','retrieval','specialist','advanced','matrix','analytics'],['review','agreement'],['article','citations','visuals'],['report']];
+ const extra={
+  guide:['راهنمای مسیر پژوهش','Research guide','مرحلهٔ موردنظر را انتخاب و همان‌جا تمرین کنید.','Select a stage and practise it.','design'],
+  settings:['تنظیمات','Preferences','نمایش و ارجاع‌دهی را برای این پروژه تنظیم کنید.','Adjust appearance and citations for this project.','overview'],
+  cloud:['حساب و فضای ابری','Account & cloud','برای کار محلی نیازی به ورود ندارید. پیش از انتقال، پشتیبان رمزدار بگیرید.','Sign-in is optional. Save an encrypted backup before transfer.','overview'],
+  integrations:['اتصال منابع و هوش مصنوعی','Source and AI integrations','منبع موردنظر را پیدا کنید و پیش از ارسال متن، مقصد پردازش را بررسی کنید.','Find a source and check the processing destination before sending any text.','sources'],
+  translation:['ترجمه منابع','Translation','متن و زبان مقصد را تعیین و ترجمه را با اصل سند مقایسه کنید.','Choose a text and target language, then compare with the original.','coding'],
+  themes:['شبکه مضامین','Theme network','مضامین را بسازید، کدها را پیوند دهید و شواهد هر مضمون را بازبینی کنید.','Build themes, link codes and check their evidence.','review'],
+  retrieval:['بازیابی شواهد','Evidence retrieval','شواهد را با کد یا منبع پیدا کنید و در متن اصلی ببینید.','Find passages by code or source and read them in context.','themes'],
+  specialist:['تحلیل فارسی و عربی','Persian and Arabic analysis','واژه را جست‌وجو کنید و صورت‌های مختلف آن را در بافت بسنجید.','Look up a term and compare its variants in context.','coding'],
+  advanced:['تحلیل پیشرفته','Advanced analysis','دفترچه کد را بررسی و تصمیم‌های تحلیلی را ثبت کنید.','Inspect the codebook and record analytic decisions.','themes'],
+  matrix:['ماتریس کدها','Code matrix','سطر و ستون را انتخاب کنید تا شواهد همان خانه را بخوانید.','Choose a cell to inspect the supporting passages.','review'],
+  analytics:['تحلیل آماری','Coding analytics','الگوی فراوانی و هم‌وقوعی کدها را با متن مقایسه کنید.','Compare frequencies and co-occurrences against the text.','review'],
+  agreement:['توافق کدگذاران','Coder agreement','فقط واحدهای بازبینی‌شده توسط هر دو نفر در محاسبه وارد می‌شوند.','Only units reviewed by both coders enter the calculation.','review'],
+  citations:['ارجاعات','Citations','اطلاعات هر منبع را پیش از درج ارجاع کنترل کنید.','Check source details before inserting references.','article'],
+  visuals:['تصویر و نمودار','Visuals','داده و عنوان نمودار را انتخاب کنید، سپس تصویر را دریافت کنید.','Choose your data and chart title, then export the image.','article']
+ };
+ const steps=journey(),at=groups.findIndex(g=>g.includes(view)),strip=$('#route-strip'),stages=$('#route-stages'),selector=$('#route-select');
+ strip.hidden=view==='overview';stages.replaceChildren();selector.replaceChildren();
  if(view==='overview')return;
- const steps=journey(),at=steps.findIndex(s=>s[0]===view);
- if(at<0)return;
- const area=E('section','','path-step'),row=E('div','','row');
- const next=at+1,missing=at===0?!p.segments.length:at===1?!p.assignments.length:false;
- const forward=()=>go(steps[next][0]);
- if(at)row.append(btn(steps[at-1][1],()=>go(steps[at-1][0])));
- if(at===0)row.append(btn(L('وارد کردن متن','Paste text'),()=>addDoc(),missing?'primary':'','add'));
- if(at===4)row.append(btn(L('نگارش مقاله','Write article'),()=>go('article'),'primary','article'));
- else if(!missing)row.append(btn(L('بعدی، ','Next · ')+steps[next][1],forward,'primary','arrow'));
- if(at===2&&p.assignments.length)row.append(btn(L('مستقیم به گزارش','Skip to report'),()=>go('report')));
- if(at===1&&p.documents.length>1)row.append(btn(L('انتخاب منبع','Select source'),()=>menu('projects')));
- area.append(append(E('div'),E('small',p.title+' · '+L('مرحلهٔ ','Step ')+(at+1).toLocaleString(lang)+L(' از ۵',' of 5')+' · '+steps[at][1]),E('p',steps[at][2])),row);
- root.prepend(area);
+ const rt=extra[view],title=rt?L(rt[0],rt[1]):steps[at][1],hint=rt?L(rt[2],rt[3]):steps[at][2];
+ $('#route-name').textContent=p.title;$('#route-name').title=p.title;
+ const label=L('مسیر پژوهش','Research workflow');
+ for(const el of [stages,selector])el.setAttribute('aria-label',label);
+ if(at<0)selector.append(new Option(title,''));
+ steps.forEach(([key,name],i)=>{
+  const n=(i+1).toLocaleString(lang);
+  const b=btn(name,()=>go(key));b.prepend(E('small',n));b.setAttribute('aria-label',name);
+  if(i===at)b.setAttribute('aria-current','step');
+  stages.append(b);selector.append(new Option(n+' · '+name,key,false,at===i));
+ });
+ selector.onchange=()=>{if(selector.value)go(selector.value)};
+ const labelFor=k=>steps.find(t=>t[0]===k)?.[1]||(extra[k]?L(extra[k][0],extra[k][1]):L('خانه','Home'));
+ const choices=groups[at]||[],actions=E('div','','row'),summary=E('section','','task-sheet');
+ const h=root.querySelector(':scope > h2,:scope > .bar h2');
+ if(h)h.remove();
+ const desc=append(E('div'),E('h2',title),E('p',hint));
+ if(choices.length>1){
+  const sw=E('select');sw.setAttribute('aria-label',L('بخش‌های این مرحله','Stage sections'));
+  for(const k of choices)sw.append(new Option(k==='coding'?L('کدگذاری','Coding'):labelFor(k),k,false,k===view));
+  sw.onchange=()=>go(sw.value);actions.append(sw);
+ }
+ if(view==='sources')actions.append(btn(L('ورود متن','Paste text'),()=>addDoc(),p.segments.length?'':'primary','add'));
+ if(view==='coding'&&p.documents.length>1)actions.append(btn(L('انتخاب منبع','Select source'),()=>menu('projects')));
+ const needsText=['coding','retrieval','themes','advanced','matrix','analytics','specialist','agreement','translation','review'].includes(view)&&!p.segments.length;
+ let target=needsText?'sources':rt?rt[4]:view==='coding'?'themes':steps[at+1]?.[0];
+ if(view==='sources'&&!p.segments.length||['design','method'].includes(view))target=null;
+ if(target)actions.append(btn(labelFor(target),()=>go(target),'primary','arrow'));
+ if(view==='report')actions.append(btn(L('پشتیبان رمزدار','Encrypted backup'),()=>$('#save').click(),'primary','save'));
+ summary.append(desc,actions);
+ const note=E('div',L('پروژه در حافظهٔ این صفحه است. پیش از خروج آن را ذخیره کنید.','Project held in this tab. Save a backup before leaving.'),'local-note');
+ root.prepend(note,summary);
+ if(view==='report'){
+  const bar=root.querySelector(':scope > .bar');if(bar)summary.after(bar);
+ }
+ if(view==='themes'){
+  const trace=root.querySelector(':scope > .panel');if(trace&&trace.querySelector('input[type=search]'))root.append(trace);
+ }
+ for(const bar of root.querySelectorAll(':scope > .bar:empty'))bar.remove();
+ const panels=[...root.querySelectorAll(':scope > .panel,:scope > .analytics-grid > .panel')].filter(el=>el.querySelector(':scope > h3'));
+ if(panels.length>1){
+  const jump=E('select');jump.setAttribute('aria-label',L('رفتن به بخش','Jump to section'));
+  jump.append(new Option(L('رفتن به بخش…','Jump to section…'),''));
+  panels.forEach((el,i)=>jump.append(new Option(el.querySelector('h3').textContent,String(i))));
+  jump.onchange=()=>{if(jump.value==='')return;const el=panels[+jump.value];el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'start'});jump.value=''};
+  actions.prepend(jump);
+ }
+ if(view==='article'){
+  const side=root.querySelector('.article-steps');
+  if(side){
+   const menu=E('details','','writing-menu');menu.append(E('summary',L('فهرست بخش‌های مقاله','Manuscript sections')));
+   side.before(menu);menu.append(side);
+  }
+ }
+ if(view==='coding'&&p.segments.length){
+  const list=root.querySelector('.grid > .panel'),text=root.querySelector('.excerpt');
+  if(list&&text){
+   const current=p.segments.findIndex(s=>s.id===segment);
+   const nearby=p.segments.filter(s=>(!doc||s.doc===doc)&&OT.norm(s.text+' '+s.ref).includes(OT.norm(query)));
+   const i=nearby.findIndex(s=>s.id===segment);
+   if(current>=0&&i>=0){
+    const row=E('div','','passage-steps');
+    for(const delta of [-1,1]){
+     const b=btn(delta<0?L('قبلی','Previous'):L('عبارت بعدی','Next passage'),()=>{segment=nearby[i+delta].id;render()});
+     b.disabled=!nearby[i+delta];row.append(b);
+    }
+    row.firstChild.after(E('strong',(i+1).toLocaleString(lang)+' / '+nearby.length.toLocaleString(lang)));text.before(row);
+   }
+  }
+ }
 }
 async function bridgeCall(path,data,binary=false){if(!localBridge)throw Error(L('نسخه محلی را با local_server.py اجرا کنید.','Start the local_server.py companion.'));let r=await fetch('/api/'+path,{method:'POST',headers:{'X-OT-Token':localBridge.token,'Content-Type':binary?'application/octet-stream':'application/json'},body:binary?data:JSON.stringify(data)});let j=await r.json();if(!r.ok||j.error)throw Error(j.error||'Request failed');return j.result}
 function integrations(){root.append(E('h2',L('اتصال به منابع و هوش مصنوعی','Source and AI integrations')));let state=panel(L('وضعیت اتصال','Connection status'));state.append(E('p',localBridge?L('رابط محلی فعال است؛ درخواست‌ها فقط با اقدام شما اجرا می‌شوند.','Local bridge active; requests require your action.'):L('نسخه وب مستقل است. برای PDF، Word، Excel، جست‌وجوی برخط و AI، برنامه محلی را اجرا کنید.','Standalone web mode. Run the local companion for PDF, Word, Excel, scholarly search and AI.'),'muted'));if(!localBridge)state.append(E('pre','python scripts/local_server.py','command'));root.append(state);
@@ -358,7 +495,7 @@ function loadDemo(){if(!switchingAllowed())return;const reset=p.documents.some(d
 function render(){updateSaveState();renderProjects();$('.skip-link').textContent=L('رفتن به میز کار','Skip to workspace');$('#mobile-nav').textContent=L('منوی پژوهش','Research menu');document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr';$('#en').textContent=L('English','فارسی');$('#save').textContent=L('ذخیره پروژه فعال','Save active project');$('#project-label').textContent=L('پروژه‌ها','Projects');$('#docs-label').textContent=L('منابع','Documents');$('#new').textContent=L('پروژه جدید','New project');$('#open').textContent=L('باز کردن فایل','Open file');$('#demo').textContent=L('نمونه مقاله / بازنشانی','Article sample / reset');$('#add-doc').textContent=L('+ افزودن متن','+ Add text');$('#import-text').textContent=L('بارگذاری سند و منابع','Import documents & references');$('#subtitle').textContent=L('میز کار هوشمند پژوهش','Intelligent research workspace');$('#mode-label').textContent=localBridge?L('● رابط محلی فعال','● Local bridge active'):L('● پردازش محلی','● Local processing');$('#privacy').textContent=L('همه پروژه‌ها فقط در حافظه این صفحه‌اند؛ برای نگهداری همه، ذخیره همه پروژه‌ها را انتخاب کنید.','All projects live in page memory; use Save all projects to keep them all.');$('#title').value=p.title;$('#title').setAttribute('aria-label',L('عنوان پروژه','Project title'));$('#modal').setAttribute('aria-labelledby','modal-title');
 for(const [id,symbol] of Object.entries({'#mobile-nav':'menu','#en':'translation','#save':'save','#new':'add','#open':'open','#demo':'sample','#add-doc':'add','#import-text':'import','#project-label':'file','#docs-label':'sources','#privacy':'shield'})){const e=$(id);iconText(e,e.textContent,symbol)}
 document.documentElement.dataset.theme=config().theme;document.documentElement.dataset.density=config().density;let navLabels={article:L('نگارش مقاله','Article workspace'),specialist:L('تحلیل فارسی و عربی','Persian & Arabic lab'),advanced:L('تحلیل پیشرفته','Advanced analysis'),guide:L('راهنمای گام‌به‌گام','Step-by-step guide'),cloud:L('حساب و فضای ابری','Account & cloud'),citations:L('ارجاعات','Citations'),visuals:L('تصویر و نمودار','Visual studio'),translation:L('ترجمه منابع','Translation'),settings:L('تنظیمات','Settings'),overview:L('نمای کلی','Overview'),integrations:L('اتصال منابع و هوش مصنوعی','Integrations & AI'),coding:L('کدگذاری','Coding'),retrieval:L('فیش‌ها و بازیابی','Evidence cards'),analytics:L('تحلیل آماری','Analytics'),matrix:L('ماتریس کدها','Code matrix'),sources:L('کتاب‌شناسی','Bibliography'),themes:L('شبکه مضامین','Themes'),agreement:L('توافق کدگذاران','Agreement'),report:L('گزارش و خروجی','Reports')};document.querySelectorAll('#nav button').forEach(b=>{iconText(b,navLabels[b.dataset.view],b.dataset.view);b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-const nav=$('#nav');if(!nav.querySelector('.nav-group')){const groups=[['شروع','Start',['overview','article','guide','sources','integrations','cloud']],['تحلیل','Analyze',['coding','retrieval','themes','advanced','specialist','analytics','matrix','agreement']],['نگارش و ارائه','Write & present',['citations','visuals','translation','report']],['ترجیحات','Preferences',['settings']]];for(const [fa,en,keys] of groups){const g=E('div','','nav-group');g.dataset.fa=fa;g.dataset.en=en;nav.append(g);for(const k of keys)nav.append(nav.querySelector('[data-view="'+k+'"]'))}}nav.querySelectorAll('.nav-group').forEach(g=>g.textContent=L(g.dataset.fa,g.dataset.en));let docs=$('#documents');docs.replaceChildren();docs.append(append(E('li'),btn(L('همه منابع','All documents'),()=>{doc=null;view='coding';render()},doc===null?'active':'','sources')));for(const d of p.documents){let li=E('li');li.append(btn(d.title,()=>{doc=d.id;segment=p.segments.find(s=>s.doc===doc)?.id;view='coding';render()},doc===d.id?'active':'','file'));if(doc===d.id)li.append(btn(L('حذف منبع','Delete document'),()=>del('documents',d)));docs.append(li)}$('#stat').textContent=p.segments.length+' '+L('عبارت','segments')+' · '+p.codes.length+' '+L('کد','codes')+' · '+p.themes.length+' '+L('مضمون','themes');root.replaceChildren();({overview,article:articleView,guide,cloud,integrations,coding,retrieval,advanced,specialist,analytics,matrix:matrixView,sources,themes,agreement,report,citations,visuals,translation,settings}[view])();
+const nav=$('#nav');if(!nav.querySelector('.nav-group')){const groups=[['شروع','Start',['overview','article','guide','sources','integrations','cloud']],['تحلیل','Analyze',['coding','retrieval','themes','advanced','specialist','analytics','matrix','agreement']],['نگارش و ارائه','Write & present',['citations','visuals','translation','report']],['ترجیحات','Preferences',['settings']]];for(const [fa,en,keys] of groups){const g=E('div','','nav-group');g.dataset.fa=fa;g.dataset.en=en;nav.append(g);for(const k of keys)nav.append(nav.querySelector('[data-view="'+k+'"]'))}}nav.querySelectorAll('.nav-group').forEach(g=>g.textContent=L(g.dataset.fa,g.dataset.en));let docs=$('#documents');docs.replaceChildren();docs.append(append(E('li'),btn(L('همه منابع','All documents'),()=>{doc=null;view='coding';render()},doc===null?'active':'','sources')));for(const d of p.documents){let li=E('li');li.append(btn(d.title,()=>{doc=d.id;segment=p.segments.find(s=>s.doc===doc)?.id;view='coding';render()},doc===d.id?'active':'','file'));if(doc===d.id)li.append(btn(L('حذف منبع','Delete document'),()=>del('documents',d)));docs.append(li)}$('#stat').textContent=p.segments.length+' '+L('عبارت','segments')+' · '+p.codes.length+' '+L('کد','codes')+' · '+p.themes.length+' '+L('مضمون','themes');root.replaceChildren();({design:()=>planEditor(false),method:()=>planEditor(true),review:reviewDesk,overview,article:articleView,guide,cloud,integrations,coding,retrieval,advanced,specialist,analytics,matrix:matrixView,sources,themes,agreement,report,citations,visuals,translation,settings}[view])();
 if(['coding','retrieval','translation','citations','integrations'].includes(view)){const h=root.firstElementChild;if(h)h.after(importStrip(view));else root.append(importStrip(view))}if(view==='sources'){const h=root.firstElementChild;if(h)h.after(uploadDrop('sources'))}if(view!=='overview'){const h=root.querySelector(':scope > h2, :scope > .bar h2');if(h)iconText(h,h.textContent,view)}layout();
 }
 $('#title').maxLength=200;$('#title').oninput=e=>{p.title=e.target.value;dirty=true;updateActiveLabel();status(L('تغییرات ذخیره نشده','Unsaved changes'))};
