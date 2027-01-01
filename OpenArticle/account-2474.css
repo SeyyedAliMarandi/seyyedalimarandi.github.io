@@ -1,0 +1,6 @@
+#oa-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 10px;padding-inline:4%;color:#184663;background:white;position:relative;font-size:13px}
+#oa-actions button,#oa-actions a{font:inherit;font-weight:600;min-height:40px;padding:6px 9px;border:none;background:transparent;color:#006963;cursor:pointer}
+#oa-actions #oa-signout{color:#a12737}
+#oa-actions [hidden],#oa-actions span:empty{display:none!important}
+#oa-actions a{text-decoration:underline}
+#oa-actions button:disabled{opacity:.55}

@@ -1,0 +1,23 @@
+name: Verify public Android release and account controls
+on:
+  push:
+    paths: ['.github/workflows/openarticle-verify-2474.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: |
+          set -eu
+          base=https://seyyedalimarandi.github.io/OpenArticle
+          for i in {1..25}; do
+            if curl -fsSL "$base/?check=$GITHUB_SHA-$i" | grep -q 'account-2474.js'; then break; fi
+            sleep 10
+          done
+          curl -fsSL "$base/?check=$GITHUB_SHA-$i" | grep -q 'account-2474.js'
+          curl -fsSL "$base/account-2474.js" | grep -q 'oa-signout'
+          curl -fsSL "$base/android-download-2474.js" | grep -q 'OpenArticle-24.7.4.apk'
+          curl -fsSL "$base/download/android.json" | grep -q 240705
+          curl -fsSL "$base/download/OpenArticle-24.7.4.apk" -o android.apk
+          echo 'd86a7677e6cbb8bc2679f848520daee62ebed463d8be0fc5dbf070fcd752744f  android.apk' | sha256sum -c -
