@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site 'self' https://www.gstatic.com https://apis.google.com https://accounts.google.com/gsi/client; style-src https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site 'self' https://accounts.google.com/gsi/style; connect-src https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site https://gmail.googleapis.com 'self' https://accounts.google.com/gsi/ https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://openthematic-2f675.firebaseapp.com; frame-src https://openthematic-2f675.firebaseapp.com https://accounts.google.com; font-src 'self' data:; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>پژوه‌نگار | تنظیمات مالک</title>
+<link rel="stylesheet" href="https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/admin.min.css" integrity="sha384-OsUWwQQFpx3pkc2jMHY6HzS8r57IxDiRI78DTbpGZ5Oj1eVPC1P4Iy3BKEMvv7qd" crossorigin="anonymous"></head>
+<body>
+<header><div class="brand"><div><h1>پژوه‌نگار</h1><p>پنل تنظیمات مالک</p></div></div><a class="local" href="./">بازگشت به سایت</a></header>
+<section id="workspace">
+<section id="long-review" class="panel" hidden><h2>مدیریت درخواست‌ها</h2><p>شمارش را مرورگر پژوهشگر گزارش می‌کند. متن مقاله در اختیار مدیر قرار نمی‌گیرد.</p><label>نمایش <select id="review-filter"><option value="pending">در انتظار بررسی</option><option value="approved">تأییدشده</option><option value="declined">ردشده</option><option value="revoked">لغوشده</option><option value="plans">علاقه‌مندی به طرح‌ها</option></select></label><button id="review-load">تازه‌سازی فهرست</button><p role="status" id="review-note"></p><div id="review-rows"></div><button id="review-more" hidden>ادامه</button></section>
+<section class="panel" id="admin-feedback"><h2>پیام‌های پژوهشگران</h2><p class="notice">نمایش بازخوردها فقط پس از ورود با حساب تأییدشده مستقل پروژه امکان‌پذیر است. اطلاعات پژوهشی در این بخش ثبت نمی‌شود.</p><div class="row"><button id="feedback-google" type="button">ورود مدیر با گوگل</button><button id="feedback-refresh" type="button" disabled>تازه‌سازی پیام‌ها</button><button id="feedback-logout" type="button" disabled>خروج</button></div><p id="feedback-admin-status" role="status" class="muted"></p><div id="feedback-admin-list"></div></section><h2>تنظیمات پیشنهادی اشتراک</h2>
+<p class="notice">نرم‌افزار رایگان است. این پنل فقط پیش‌نمایش عمومی را تنظیم می‌کند. انتشار تغییرات مستلزم ورود به گیت‌هاب با مجوز ویرایش مخزن است؛ هیچ رمز، توکن یا اطلاعات پژوهشی وارد نکنید.</p>
+<div class="panel"><h3>طرح‌ها</h3><div id="admin-plans" class="analytics-grid"></div></div>
+<div class="panel"><h3>کدهای تخفیف و هدیه آزمایشی</h3><p class="muted">کدها عمومی و غیرقابل استفاده واقعی‌اند و باید با DEMO- شروع شوند. کد خصوصی یا قابل استفاده واقعی وارد نکنید.</p><div id="admin-codes"></div><button id="add-code" type="button">افزودن کد آزمایشی</button></div>
+<div class="panel"><h3>آماده‌سازی و انتشار</h3><p>ابتدا فایل را آماده و کپی کنید؛ سپس صفحه ویرایش گیت‌هاب را باز کنید و محتوا را جایگزین و ثبت کنید. فقط مالک یا همکار دارای دسترسی نوشتن می‌تواند تغییر را منتشر کند.</p>
+<div class="row"><button id="generate" class="primary" type="button">آماده‌سازی تنظیمات</button><button id="copy-config" type="button" disabled>کپی تنظیمات</button><button id="download-config" type="button" disabled>دانلود JSON</button></div>
+<label>فایل تنظیمات (فقط پیش‌نمایش عمومی)<textarea id="config-output" readonly dir="ltr"></textarea></label>
+<p id="admin-status" role="status" class="notice">در حال بارگذاری تنظیمات…</p>
+</div></section>
+<section class="panel" id="gift-admin"><h2>ثبت خصوصی صد کد هدیه</h2><p>فقط حساب تأییدشده پروژه. فایل خصوصی ۱۰۰ کد را انتخاب کنید؛ متن کدها در مرورگر به SHA-256 تبدیل می‌شود، و تنها شناسه‌های محرمانه در Firestore ثبت می‌شوند. ثبت مجدد اتمیک و رد می‌شود. هیچ داده پژوهشی ارسال نمی‌شود.</p><label>فایل متنی ۱۰۰ کد <input type="file" id="gift-input" accept=".txt,text/plain" disabled></label><button id="gift-seed" type="button" disabled>ثبت غیرقابل تکرار صد کد</button><p id="gift-admin-status" role="status"></p></section>
+<section class="panel"><h2>پیش‌نویس قرارداد سازمانی</h2><p class="notice">این فرم محاسبه محلی است؛ دانشگاه یا حساب سازمانی واقعی ایجاد نمی‌کند، اطلاعاتی ارسال نمی‌شود و هزینه‌ای فعال نمی‌گردد.</p><div id="institution-preview"></div></section>
+
+
+<script src="https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/admin-pages2471.js" integrity="sha384-D4N/48yvRWFPb5yhrxDKCkXNgYiO6CIPQlx3s42IgF9kos/Vc9FwlgwnofDI/9us" crossorigin="anonymous" defer></script></body></html>
