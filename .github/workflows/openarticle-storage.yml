@@ -46,7 +46,7 @@ jobs:
           emulator -accel-check
           python3 -m pip install --quiet Pillow
           adb start-server
-          emulator -avd test -port 5554 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 3072 >emulator.log 2>&1 &
+          emulator -avd test -port 5554 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 4096 -partition-size 4096 >emulator.log 2>&1 &
           trap 'tail -12 emulator.log; timeout 12 adb emu kill || true' EXIT
           sleep 8
           tail -10 emulator.log
@@ -56,6 +56,7 @@ jobs:
           adb shell input keyevent 82
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs app.apk
           adb install app.apk
+          trap 'adb shell dumpsys activity exit-info io.openarticle.compat | head -32; adb logcat -d -b crash | tail -28; adb shell df /data; timeout 12 adb emu kill || true' EXIT
           adb shell svc power stayon true
           sleep 10
           python3 -u - <<'PY'
@@ -114,10 +115,20 @@ jobs:
           assert 'openthematic-workspace-encrypted-v1' in shell('cat',path)
           print('PASS encrypted Android workspace export via native picker')
           shell('am','force-stop','io.openarticle.compat')
+          time.sleep(8)
           start()
           click('باز کردن فایل|Open file',True)
           click('openthematic-workspace|[.]otw',True)
-          click('^OK$')
+          click('^OK$|^تأیید
+          write(inputs(1)[0],key)
+          click('^تأیید$|^Confirm$')
+          time.sleep(4)
+          nodes=screen()
+          assert not any(n.get('password')=='true' for n in nodes)
+          assert any(n.get('package')=='io.openarticle.compat' for n in nodes)
+          print('PASS native workspace file selection and unlock dialog closed')
+          PY
+)
           write(inputs(1)[0],key)
           click('^تأیید$|^Confirm$')
           time.sleep(4)
