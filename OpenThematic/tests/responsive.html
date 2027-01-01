@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>OpenThematic layout checks</title>
+<style>body{display:flex;gap:12px;background:#ddd;margin:8px;font:14px system-ui}iframe{display:block;border:0;background:white}output{display:block;padding:6px}</style>
+<body><script>
+for(const width of [360,390,320]){
+ const box=document.createElement('section'),out=document.createElement('output'),frame=document.createElement('iframe');
+ frame.title='Viewport '+width;frame.width=width;frame.height=810;
+ frame.onload=()=>{
+  const d=frame.contentDocument,nav=d.querySelector('#sidebar'),page=d.querySelector('#workspace');
+  const check=()=>{
+   const visible=e=>e.getClientRects().length>0;
+   out.textContent=width+' px | '+(visible(nav)!==visible(page)?'single view':'OVERLAP')+' | overflow: '+Math.max(0,d.documentElement.scrollWidth-d.documentElement.clientWidth);
+  };
+  new ResizeObserver(check).observe(d.body);new MutationObserver(check).observe(d.body,{subtree:true,childList:true,attributes:true});check();
+ };
+ frame.src='../index.html?v=2.2.0-rc.1';box.append(out,frame);document.body.append(box);
+}
+</script></body></html>
