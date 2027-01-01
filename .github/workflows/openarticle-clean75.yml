@@ -107,8 +107,18 @@ jobs:
            raise SystemExit(1)
           PY
           python3 test_install.py app.apk 240706
-          adb shell am start -W -n io.openarticle.compat/.Main
-          sleep 16
+          sleep 4
+          adb shell uiautomator dump /sdcard/installed.xml
+          adb shell cat /sdcard/installed.xml > installed.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET,re,subprocess
+          ns=list(ET.parse("installed.xml").iter("node"))
+          print([n.get("text") for n in ns if n.get("text")])
+          button=next(n for n in ns if n.get("text","").lower()=="open" and n.get("enabled")=="true")
+          x,y,r,b=map(int,re.findall(r'\d+',button.get('bounds')))
+          subprocess.run(['adb','shell','input','tap',str((x+r)//2),str((y+b)//2)],check=True)
+          PY
+          sleep 21
           adb shell uiautomator dump /sdcard/signin.xml
           adb shell cat /sdcard/signin.xml > signin.xml
           python3 - <<'PY'
