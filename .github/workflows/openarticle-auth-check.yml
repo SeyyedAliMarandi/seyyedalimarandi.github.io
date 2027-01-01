@@ -1,0 +1,16 @@
+name: Check Android login dependencies
+on:
+  push:
+    paths: ['.github/workflows/openarticle-auth-check.yml']
+permissions: {}
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          for v in 13.5.1 11.10.0; do
+            for mod in app auth firestore; do
+              curl -sS -o /dev/null -w "$v $mod %{http_code}\n" "https://www.gstatic.com/firebasejs/$v/firebase-$mod.js"
+            done
+          done
