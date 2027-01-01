@@ -32,6 +32,27 @@ jobs:
             $names = ($elements | ForEach-Object { $_.Current.Name }) -join ' '
             if ($names -notmatch 'شروع پژوهش|پژوه‌نگار|OpenArticle|Start research') { throw 'No research UI detected' }
             Write-Output "PASS rendered app accessibility tree ($($elements.Count) elements)"
+            $site = Invoke-WebRequest 'https://seyyedalimarandi.github.io/OpenArticle/' -UseBasicParsing
+            if ($site.Content -notmatch 'v24[.]7[.]2') { throw 'Old Pages release' }
+            $assets = [regex]::Matches($site.Content, '(?:href|src)="(https://pajoohnegar-workspace-fa[.][^"]+/OpenArticle/index[.]min[.](?:js|css)[?]v=24[.]7[.]2)" crossorigin="anonymous" integrity="sha384-([^"]+)"')
+            if ($assets.Count -ne 2) { throw 'Missing release pins' }
+            foreach ($match in $assets) {
+              $url = $match.Groups[1].Value
+              $bytes = (New-Object System.Net.Http.HttpClient).GetByteArrayAsync($url).Result
+              $actual = [Convert]::ToBase64String([Security.Cryptography.SHA384]::HashData($bytes))
+              if ($actual -ne $match.Groups[2].Value) { throw 'Integrity mismatch' }
+            }
+            Write-Output 'PASS canonical site and both SHA-384 pins'
+            $deadline = (Get-Date).AddSeconds(50)
+            do {
+              Start-Sleep -Seconds 3
+              $elements = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+              $names = ($elements | ForEach-Object { $_.Current.Name }) -join ' '
+              if ($names -match 'شروع پژوهش|Start research|ابزارخانه') { break }
+            } while ((Get-Date) -lt $deadline)
+            Write-Output "Windows elements: $($elements.Count), version 24.7.2 present: $($names.Contains('24.7.2'))"
+            if ($names -notmatch 'شروع پژوهش|Start research|ابزارخانه') { throw 'Research controls missing' }
+            Write-Output 'PASS research controls visible in native WebView2'
           } finally { if (!$process.HasExited) { Stop-Process -Id $process.Id } }
   android:
     runs-on: ubuntu-24.04
@@ -41,28 +62,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL 'https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/download/OpenArticle-24.7.2.apk' -o app.apk
+          curl --max-time 80 --retry 1 -fsSL 'https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/download/OpenArticle-24.7.2.apk' -o app.apk
           echo '8fe1c7c025dcd441c0b563403afc89688295f039c41e02b87e5fc0c729a612c8  app.apk' | sha256sum -c -
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          timeout 210 sdkmanager 'system-images;android-33;google_apis;x86_64'
-          echo no | avdmanager create avd --name test --package 'system-images;android-33;google_apis;x86_64' --force
+          timeout -k 8 180 sdkmanager 'system-images;android-33;google_apis;x86_64'
+          echo no | timeout -k 8 55 avdmanager create avd --name test --package 'system-images;android-33;google_apis;x86_64' --force
           sudo chown "$(id -u)" /dev/kvm
           emulator -accel-check
           adb start-server
-          emulator -avd test -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -no-metrics -memory 3072 >emulator.log 2>&1 &
+          emulator -avd test -port 5554 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -memory 3072 >emulator.log 2>&1 &
           trap 'tail -25 emulator.log; adb emu kill || true' EXIT
-          timeout 150 adb wait-for-device
+          sleep 8
+          tail -10 emulator.log
+          timeout 110 adb wait-for-device
           for i in {1..70}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
           adb shell input keyevent 82
-          adb install app.apk
-          adb shell am start -W -n io.openarticle.mobile/.Main
-          sleep 18
+          timeout 75 adb install app.apk
+          timeout 40 adb shell am start -W -n io.openarticle.mobile/.Main
+          sleep 20
           adb shell dumpsys activity activities >activity.txt
-          grep -E 'ResumedActivity.*io.openarticle.mobile' activity.txt >resumed.txt
-          adb shell uiautomator dump /sdcard/qa.xml
+          grep -E '(ResumedActivity|topResumedActivity).*io.openarticle.mobile' activity.txt || { adb logcat -d -s AndroidRuntime:E | tail -20; exit 1; }
+          timeout 35 adb shell uiautomator dump /sdcard/qa.xml || timeout 35 adb shell uiautomator dump /sdcard/qa.xml
           adb pull /sdcard/qa.xml qa.xml
-          grep -q 'android.webkit.WebView' qa.xml
+          grep -q 'android.webkit.WebView' qa.xml || { head -c 360 qa.xml; exit 1; }
           wc -c qa.xml
           adb shell dumpsys package io.openarticle.mobile | grep versionName
-          grep -Eq 'پژوه|OpenArticle' qa.xml
+          grep -Eq 'پژوه|OpenArticle' qa.xml || { head -c 650 qa.xml; exit 1; }
+          grep -Eq 'شروع پژوهش|ابزارخانه|پژوه‌نگار' qa.xml
+          adb shell am force-stop io.openarticle.mobile
+          adb shell svc wifi disable
+          adb shell svc data disable
+          timeout 40 adb shell am start -W -n io.openarticle.mobile/.Main
+          sleep 12
+          timeout 35 adb shell uiautomator dump /sdcard/offline.xml
+          adb pull /sdcard/offline.xml offline.xml
+          grep -Eq 'شروع پژوهش|ابزارخانه|پژوه‌نگار' offline.xml
+          echo 'PASS offline relaunch'
           echo 'PASS Android 13 activity and rendered WebView'
