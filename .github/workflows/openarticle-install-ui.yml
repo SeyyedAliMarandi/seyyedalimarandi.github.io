@@ -56,7 +56,9 @@ jobs:
           adb shell input keyevent 82
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs app.apk
           adb install previous.apk
+          adb shell svc power stayon true
           sleep 30
+          adb shell input keyevent 82
           cat > test_install.py <<'PY'
           import subprocess as sp, re, time, xml.etree.ElementTree as ET
           def adb(*args):
@@ -82,8 +84,9 @@ jobs:
             adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
            for n in nodes:
             txt=n.get('text','').strip().lower()
-            if txt in ('install','update','settings','just once') or (not clicked and txt.startswith('openarticle')):
+            if (txt=='continue' and any('more vulnerable to attack by unknown apps' in k.get('text','') for k in nodes)) or txt in ('install','update','settings','just once') or (attempt in (0,2,5,8,11) and txt.startswith('openarticle')):
              if txt.startswith('openarticle'):clicked=True
+             print('Action',txt,n.get('bounds'),flush=True)
              tap(n)
              break
            else:
@@ -96,6 +99,7 @@ jobs:
              adb('shell','input','keyevent','4')
             elif any('app not installed' in n.get('text','').lower() for n in nodes):break
           if not installed:
+           print('\n'.join(l for l in adb('logcat','-d','-t','900').splitlines() if 'PackageInstaller' in l or 'INSTALL_FAILED' in l)[-1800:])
            print("Interactive installation not confirmed")
            raise SystemExit(1)
           PY
