@@ -33,12 +33,22 @@ run.onclick=async()=>{
   await new Promise(resolve=>setTimeout(resolve,12));
  }
  for(let i=0;i<7;i++){
-  const sel=get('#route-select');sel.selectedIndex=i;
-  if(sel.offsetWidth)sel.dispatchEvent(new Event('change'));else all('#route-stages button')[i].click();
+  const sel=get('#route-select');sel.value=['design','method','sources','coding','review','article','report'][i];
+  if(sel.offsetWidth)sel.dispatchEvent(new f.contentWindow.Event('change'));else all('#route-stages button')[i].click();
   inspect('stage '+i);
   if(get('#route-stages button[aria-current]')!==all('#route-stages button')[i])bad.push('wrong stage '+i);
  }
  if(all('#table-findings tbody tr').length!==104)bad.push('assignment count');
+ const stage=n=>all('#route-stages button')[n].click();
+ stage(0);
+ const draft=get('.plan-sheet textarea');
+ draft.value='Synthetic workflow check';
+ draft.dispatchEvent(new f.contentWindow.Event('input'));
+ stage(5);
+ click('.writing-menu summary');
+ all('.article-step')[1].click();
+ if(get('#article-field')?.value!=='Synthetic workflow check')bad.push('response handoff');
+ stage(6);
  if(views.length!==19)bad.push('view count');
  click('#en');inspect('English report');
  log.textContent+=width+' px | '+views.length+' views, 7 stages | '+(bad.join(', ')||'PASS')+'\n';
