@@ -1,0 +1,154 @@
+name: OpenArticle Android 9 direct public download
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/openarticle-android9.yml'
+permissions:
+  contents: read
+jobs:
+  android:
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        api: [28]
+    env:
+      API: ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Verify, install and launch APK on the Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-all-errors "https://seyyedalimarandi.github.io/OpenArticle/download/OpenArticle-24.7.3.apk" -o app.apk
+          echo '23f54dcdf8a9b557e902d4b14b606366568fe59e18db9384abf6dec2a54efa8b  app.apk' | sha256sum -c -
+          curl -fsSL --retry 3 --retry-all-errors "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/OpenArticle/download/OpenArticle-24.7.3-Compat.apk" -o previous.apk
+          echo 'bb7f29fc279bb7b2918be1255a3308225bc6507707a09bf62e48594c977bb8b5  previous.apk' | sha256sum -c -
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          ARCH=x86_64
+          if (( API < 29 )); then ARCH=x86; fi
+          IMG="system-images;android-$API;google_apis;$ARCH"
+          if [ "$API" = 28 ]; then IMG="system-images;android-28;google_apis;x86_64"; fi
+          timeout -k 8 240 sdkmanager "emulator" "$IMG"
+          test -e "$ANDROID_HOME/emulator/emulator" || exit 1
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | timeout -k 8 55 avdmanager create avd --name test --device pixel_4 --path "$ANDROID_AVD_HOME/test.avd" --package "$IMG" --force
+          if ! test -s "$ANDROID_AVD_HOME/test.ini"; then
+            test -s "$ANDROID_AVD_HOME/test.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/test.avd\ntarget=android-%s\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/test.ini"
+          fi
+          emulator -list-avds | grep -Fx test
+          sudo chown "$(id -u)" /dev/kvm
+          emulator -accel-check
+          python3 -m pip install --quiet Pillow
+          adb start-server
+          emulator -avd test -port 5554 -accel on -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -memory 3072 >emulator.log 2>&1 &
+          trap 'tail -12 emulator.log; timeout 12 adb emu kill || true' EXIT
+          sleep 8
+          tail -10 emulator.log
+          kill -0 "$!"
+          timeout 110 adb wait-for-device
+          for i in {1..70}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
+          adb shell input keyevent 82
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs app.apk
+          cat > test_install.py <<'PY'
+          import subprocess as sp, re, time, xml.etree.ElementTree as ET
+          def adb(*args):
+           return sp.check_output(['adb',*args],timeout=25).decode(errors='replace')
+          adb('push','app.apk','/sdcard/Download/Research.apk')
+          adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/Research.apk')
+          adb('shell','am','start','-a','android.intent.action.VIEW_DOWNLOADS')
+          installed=False
+          clicked=False
+          for attempt in range(18):
+           time.sleep(2)
+           if 'package:io.openarticle.compat' in adb('shell','pm','list','packages','io.openarticle.compat'):
+            print("PASS interactive Android installer",flush=True)
+            installed=True
+            break
+           try:
+            adb('shell','uiautomator','dump','/sdcard/window.xml')
+            nodes=list(ET.fromstring(adb('exec-out','cat','/sdcard/window.xml')).iter('node'))
+           except Exception:continue
+           print('UI',attempt,[n.get('text') for n in nodes if n.get('text')][:15],flush=True)
+           def tap(n):
+            x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+            adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+           for n in nodes:
+            txt=n.get('text','').strip().lower()
+            if txt in ('install','settings','continue','allow','just once') or (not clicked and txt.startswith('research')):
+             if txt.startswith('research'):clicked=True
+             tap(n)
+             break
+           else:
+            if any('allow from this source' in n.get('text','').lower() for n in nodes):
+             for n in nodes:
+              if n.get('class')=='android.widget.Switch' and n.get('checked')=='false':
+               tap(n)
+               time.sleep(1)
+               break
+             adb('shell','input','keyevent','4')
+            elif any('app not installed' in n.get('text','').lower() for n in nodes):break
+          if not installed:
+           print("Interactive installation not confirmed")
+           raise SystemExit(1)
+          PY
+          timeout 75 adb install previous.apk
+          timeout 75 adb install -r app.apk
+          adb shell dumpsys package io.openarticle.compat | grep 'versionCode=240704'
+          echo 'PASS upgrade from build 240703'
+          adb uninstall io.openarticle.compat
+          result=0
+          if [ "$API" = 33 ]; then
+            timeout 115 python3 test_install.py || result=1
+          else
+            timeout 75 adb install app.apk
+          fi
+          if [ "$result" = 1 ]; then
+            adb logcat -d -s PackageManager:E PackageInstaller:E | tail -15
+            timeout 75 adb install -r app.apk
+          fi
+          adb shell dumpsys package io.openarticle.compat | grep 'versionCode=240704'
+          echo 'PASS installation'
+          timeout 75 adb install -r app.apk
+          echo 'PASS reinstall'
+          timeout 40 adb shell am start -W -n io.openarticle.compat/.Main
+          sleep 12
+          adb shell dumpsys activity activities >activity.txt
+          grep -E '(ResumedActivity|topResumedActivity).*io.openarticle.compat' activity.txt || { adb logcat -d -s AndroidRuntime:E | tail -20; exit 1; }
+          adb shell dumpsys package io.openarticle.compat | grep versionName
+          adb shell dumpsys webviewupdate | grep 'Current WebView' || true
+          check_ui() {
+            adb shell input keyevent 82
+            for n in 1 2 3; do
+              timeout 20 adb shell uiautomator dump /sdcard/qa.xml || continue
+              adb pull /sdcard/qa.xml qa.xml
+              if grep -Eq 'شروع پژوهش|ادامهٔ پژوهش|Start research' qa.xml; then echo 'PASS Android research UI accessibility'; return; fi
+              sleep 3
+            done
+            adb logcat -d -s chromium:E AndroidRuntime:E | tail -15
+            adb exec-out screencap -p > screen.png
+            python3 - <<'PY'
+          from PIL import Image
+          im=Image.open('screen.png').convert('RGB')
+          w,h=im.size
+          logo=sum(1 for r,g,b in im.crop((0,0,w,h//5)).getdata() if r<30 and 110<g<142 and 114<b<148)
+          buttons=sum(1 for r,g,b in im.getdata() if 40<=r<60 and 98<=g<120 and 83<=b<109)
+          print('teal logo pixels',logo,'green CTA pixels',buttons)
+          assert logo>50 and buttons>2000, 'Rendered brand or research actions missing'
+          PY
+          }
+          if check_ui; then echo 'PASS online launch'; else result=1; fi
+          adb shell am force-stop io.openarticle.compat
+          timeout 12 adb shell svc wifi disable || true
+          timeout 12 adb shell svc data disable || true
+          timeout 40 adb shell am start -W -n io.openarticle.compat/.Main
+          sleep 12
+          if check_ui; then echo 'PASS offline relaunch'; else result=1; fi
+          echo 'PASS Android activity and rendered WebView'
+
+          exit "$result"
