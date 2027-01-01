@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>OpenThematic workflow checks</title>
+<style>body{font:15px system-ui;color:#16473f;background:#eef5f2}button{padding:10px}iframe{display:block;border:0;margin:12px auto}pre{white-space:pre-wrap}</style>
+<h1>Workflow checks</h1><p>Runs in an isolated frame using the built-in published exercise. No account, upload or storage required.</p>
+<button id="run">Run all widths</button> <output></output><pre></pre><div id="mount"></div>
+<script>
+const run=document.querySelector('#run'),log=document.querySelector('pre'),out=document.querySelector('output');
+run.onclick=async()=>{
+ run.disabled=true;log.textContent='';
+ try{
+ for(const width of [360,1366,320,390,768]){
+ const f=document.createElement('iframe');f.width=width;f.height=840;f.title='Layout '+width;
+ const loaded=new Promise(resolve=>f.onload=resolve);
+ f.src=location.search.includes('candidate')?'../OpenThematic.html':'../index.html?v=2.3.0-rc.1';
+ document.querySelector('#mount').replaceChildren(f);await loaded;
+ const d=f.contentDocument,get=s=>d.querySelector(s),all=s=>[...d.querySelectorAll(s)],bad=[];
+ f.contentWindow.addEventListener('error',e=>bad.push(e.message));
+ await d.fonts.ready;
+ const inspect=(name)=>{
+  const excess=d.documentElement.scrollWidth-d.documentElement.clientWidth;
+  if(excess>1)bad.push(name+' overflow '+excess);
+  if(Boolean(get('#sidebar').offsetWidth)===Boolean(get('#workspace').offsetWidth))bad.push(name+' sidebar');
+  if(!get('#workspace').hidden&&!get('#workspace').children.length)bad.push(name+' empty');
+  if(!get('#workspace').hidden&&name!=='overview'&&!get('.task-sheet'))bad.push(name+' missing header');
+ };
+ const click=s=>{const el=get(s);if(!el)throw Error('Missing '+s);el.click()};
+ inspect('overview');click('#project-menu');inspect('projects');click('#demo');
+ const views=all('#nav [data-view]').map(b=>b.dataset.view);
+ for(const key of views){
+  out.textContent=width+' · '+key;
+  click('#mobile-nav');inspect('tools');click('[data-view="'+key+'"]');
+  if(get('#workspace').dataset.screen!==key)bad.push(key+' route');
+  inspect(key);
+  await new Promise(resolve=>setTimeout(resolve,12));
+ }
+ for(let i=0;i<7;i++){
+  const sel=get('#route-select');sel.selectedIndex=i;
+  if(sel.offsetWidth)sel.dispatchEvent(new Event('change'));else all('#route-stages button')[i].click();
+  inspect('stage '+i);
+  if(get('#route-stages button[aria-current]')!==all('#route-stages button')[i])bad.push('wrong stage '+i);
+ }
+ if(all('#table-findings tbody tr').length!==104)bad.push('assignment count');
+ if(views.length!==19)bad.push('view count');
+ click('#en');inspect('English report');
+ log.textContent+=width+' px | '+views.length+' views, 7 stages | '+(bad.join(', ')||'PASS')+'\n';
+ }
+ out.textContent='Complete';
+ }catch(e){out.textContent='Error: '+e.message}finally{run.disabled=false}
+};
+</script></html>
