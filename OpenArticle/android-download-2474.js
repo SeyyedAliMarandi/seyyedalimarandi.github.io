@@ -17,10 +17,7 @@
     alt.textContent = lang==='ar' ? 'رابط بديل لأندرويد' : lang==='en' ? 'Alternate Android download' : 'لینک جایگزین اندروید';
     const note = link.closest('.oa-apps').querySelector('small');
     const label = lang==='ar' ? 'أندرويد' : lang==='en' ? 'Android' : 'اندروید';
-    const version = document.createElement('bdi');
-    version.textContent='24.7.4';
-    link.lastChild.textContent=label+' ';
-    link.append(version);
+    link.lastChild.textContent=label;
     if (note) {
       const transfer = lang==='ar'
         ? 'يُثبّت هذا الإصدار بجانب 24.7.2. احفظ نسخة مشفرة من جميع المشاريع وافتحها في التطبيق الجديد قبل حذف القديم.'
