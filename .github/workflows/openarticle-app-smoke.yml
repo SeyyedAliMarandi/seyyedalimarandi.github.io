@@ -1,0 +1,56 @@
+name: OpenArticle app smoke tests
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/openarticle-app-smoke.yml'
+permissions: {}
+jobs:
+  desktop:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - name: Verify the public binary and start the Windows app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Join-Path $env:RUNNER_TEMP 'OpenArticle.exe'
+          Invoke-WebRequest 'https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/download/OpenArticle-24.7.1-x64.exe' -OutFile $app
+          if ((Get-FileHash $app -Algorithm SHA256).Hash -ne '1640a22d473df48fa174b7c3c398810c5073c4e7b2e0ea11881e11ad71324413') { throw 'Binary mismatch' }
+          $process = Start-Process $app -PassThru
+          try {
+            Start-Sleep -Seconds 20
+            $process.Refresh()
+            if ($process.HasExited -or !$process.Responding -or $process.MainWindowTitle -notmatch 'OpenArticle') { throw 'No responsive OpenArticle window' }
+            $child = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)" | Where-Object Name -eq 'msedgewebview2.exe'
+            if (!$child) { throw 'Missing WebView2 child' }
+            Write-Output 'PASS Windows app window and WebView2 process'
+          } finally { if (!$process.HasExited) { Stop-Process -Id $process.Id } }
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Verify, install and launch APK on the Android 13 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL 'https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/download/OpenArticle-24.7.1.apk' -o app.apk
+          echo '1047e13b20967facc72d5472d42358654420325de3cfcf1658abe1cf5fe95dc5  app.apk' | sha256sum -c -
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager 'platform-tools' 'emulator' 'system-images;android-33;google_apis;x86_64'
+          echo no | avdmanager create avd --name test --package 'system-images;android-33;google_apis;x86_64' --force
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          emulator -avd test -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect >emulator.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 adb wait-for-device
+          for i in {1..100}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
+          adb shell input keyevent 82
+          adb install app.apk
+          adb shell am start -W -n io.openarticle.mobile/.Main
+          sleep 12
+          adb shell dumpsys activity activities | grep -E 'ResumedActivity.*io.openarticle.mobile' >resumed.txt
+          adb shell uiautomator dump /sdcard/qa.xml
+          adb pull /sdcard/qa.xml qa.xml
+          grep -q 'android.webkit.WebView' qa.xml
+          grep -Eq 'پژوه|OpenArticle' qa.xml
+          echo 'PASS Android 13 activity and rendered WebView'
