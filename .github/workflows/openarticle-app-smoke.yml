@@ -34,10 +34,10 @@ jobs:
             Write-Output "PASS rendered app accessibility tree ($($elements.Count) elements)"
             $site = Invoke-WebRequest 'https://seyyedalimarandi.github.io/OpenArticle/' -UseBasicParsing
             if ($site.Content -notmatch 'v24[.]7[.]2') { throw 'Old Pages release' }
-            $assets = [regex]::Matches($site.Content, '(?:href|src)="(https://pajoohnegar-workspace-fa[.][^"]+/OpenArticle/index[.]min[.](?:js|css)[?]v=24[.]7[.]2)" crossorigin="anonymous" integrity="sha384-([^"]+)"')
+            $assets = [regex]::Matches($site.Content, '(?:href|src)="(https://pajoohnegar-workspace-fa[.][^"]+/OpenArticle/index[.]min[.](?:js|css)[?]v=24[.]7[.]2(?:&amp;ui=2)?)" crossorigin="anonymous" integrity="sha384-([^"]+)"')
             if ($assets.Count -ne 2) { throw 'Missing release pins' }
             foreach ($match in $assets) {
-              $url = $match.Groups[1].Value
+              $url = [System.Net.WebUtility]::HtmlDecode($match.Groups[1].Value)
               $bytes = (New-Object System.Net.Http.HttpClient).GetByteArrayAsync($url).Result
               $actual = [Convert]::ToBase64String([Security.Cryptography.SHA384]::HashData($bytes))
               if ($actual -ne $match.Groups[2].Value) { throw 'Integrity mismatch' }
@@ -62,7 +62,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --max-time 80 --retry 1 -fsSL 'https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/download/OpenArticle-24.7.2.apk' -o app.apk
+          curl --max-time 80 --retry 3 --retry-all-errors -fsSL 'https://seyyedalimarandi.github.io/OpenArticle/download/OpenArticle-24.7.2.apk' -o app.apk
+          curl --max-time 80 --retry 2 -fsSL 'https://pajoohnegar-workspace-fa.kh-ng-gian-l-6683.chatgpt.site/OpenArticle/download/OpenArticle-24.7.1.apk' -o previous.apk
+          echo '1047e13b20967facc72d5472d42358654420325de3cfcf1658abe1cf5fe95dc5  previous.apk' | sha256sum -c -
           echo '8fe1c7c025dcd441c0b563403afc89688295f039c41e02b87e5fc0c729a612c8  app.apk' | sha256sum -c -
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           timeout -k 8 180 sdkmanager 'system-images;android-33;google_apis;x86_64'
@@ -88,6 +90,11 @@ jobs:
           for i in {1..70}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
           adb shell input keyevent 82
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose --print-certs app.apk
+          timeout 75 adb install previous.apk
+          timeout 75 adb install -r app.apk
+          adb shell dumpsys package io.openarticle.mobile | grep 'versionCode=240702'
+          echo 'PASS Android 13 upgrade from 24.7.1 to 24.7.2'
+          adb uninstall io.openarticle.mobile
           timeout 75 adb install app.apk
           timeout 75 adb install -r app.apk
           echo 'PASS Android clean install and reinstall'
