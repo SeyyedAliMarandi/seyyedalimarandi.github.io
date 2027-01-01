@@ -396,3 +396,9 @@ main{max-width:1290px}
  dialog{width:calc(100vw - 20px);max-width:100%;max-height:90dvh;overflow:auto}
 }
 @media print{body>.path-nav,#route-strip,.task-sheet,.local-note,.writing-menu,.passage-steps{display:none!important}#workspace .panel{overflow:visible;box-shadow:none}}
+.source-options,.passage-picker{border:1px solid var(--line);border-radius:11px;padding:12px 16px;background:var(--white);margin-bottom:12px;min-width:0}
+.source-options>summary,.passage-picker>summary{cursor:pointer;color:var(--teal);font-weight:600;line-height:1.75}
+.source-options[open] .import-strip,.passage-picker[open] .panel{margin-top:12px}
+#workspace .path-hero button.primary{background:#c0f1d8;color:#103e39;border-color:transparent}
+#workspace .path-hero button.primary:hover{background:#d7f9e8}
+@media(max-width:850px){.passage-picker{margin-bottom:0}.passage-picker[open] .panel{padding:0!important;border:none}.passage-picker .scroll{overflow:auto;max-height:230px}.passage-steps{margin:8px 0}.passage-steps button{padding:8px}.task-sheet .row:has(> :nth-child(3):last-child)> :last-child{grid-column:1/-1}}

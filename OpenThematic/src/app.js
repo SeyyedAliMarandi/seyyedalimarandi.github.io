@@ -83,7 +83,7 @@ function addTheme(){let name=field(L('نام مضمون','Theme name')),level=se
 function editTheme(t){let n=field(L('نام','Name'),t.name),parent=select(L('بالادست','Parent'),[['',L('بدون بالادست','None')],...p.themes.filter(x=>x.level===({base:'organizing',organizing:'global'}[t.level])).map(x=>[x.id,x.name])],t.parent||'');modal(L('ویرایش مضمون','Edit theme'),[n,parent],(name,par)=>{if(!name.trim()||name.trim().length>500)throw Error('Invalid theme name');t.name=name.trim();t.parent=par||null;changed()})}
 function del(kind,o){if(!confirm(L('حذف مورد و پیوندهای آن؟','Delete this item and its links?')))return;if(kind==='documents'){const ids=new Set(p.segments.filter(s=>s.doc===o.id).map(s=>s.id));p.segments=p.segments.filter(s=>!ids.has(s.id));p.assignments=p.assignments.filter(a=>!ids.has(a.segment));p.reviewed=p.reviewed.filter(a=>!ids.has(a.segment));for(const id of ids){delete p.notes[id];if(p.translations)delete p.translations[id]}doc=null;segment=null}
 if(kind==='codes')p.assignments=p.assignments.filter(a=>a.code!==o.id);if(kind==='themes'){p.themes.forEach(t=>{if(t.parent===o.id)t.parent=null});p.codes.forEach(c=>{if(c.theme===o.id)c.theme=null})}p[kind]=p[kind].filter(x=>x.id!==o.id);changed()}
-function coding(){let bar=append(E('div','','bar'),E('h2',L('کدگذاری متن','Text coding')),btn(L('+ افزودن کد','+ New code'),addCode,'primary'));root.append(bar);
+function coding(){let bar=append(E('div','','bar'),E('h2',L('کدگذاری متن','Text coding')),btn(L('افزودن کد','New code'),addCode,'','add'));root.append(bar);
 if(p.documents.some(d=>d.provider===OTSample.provider))root.append(btn(L('تدوین مقاله بر اساس این داده‌ها','Write article from these data'),()=>go('article'),'primary','article'),E('p',L('نمونه آموزشی: بازسازی جداول واقعی مقاله و مضمون‌یابی نویسنده؛ نه کدگذاری ماشینی. بازبینی مستقل کدگذار دوم انجام نشده است. متن و کدها قابل ویرایش‌اند.','Teaching sample: reconstructed article tables and author coding, not machine suggestions. No independent second-coder review. Edit your personal copy.'),'notice'));
 let g=E('div','','grid'),list=panel(L('عبارت‌ها','Segments')),details=panel(L('عبارت منتخب','Selected segment'));g.append(list,details);root.append(g);
 let search=E('input');search.placeholder=L('جستجو در متن…','Search text…');search.setAttribute('aria-label',L('جستجو در متن','Search text'));search.value=query;search.oninput=()=>{query=search.value;populate()};list.append(search);let sc=E('div','','scroll');list.append(sc);
@@ -99,7 +99,7 @@ const translations=p.translations?.[s.id];if(translations)for(const [target,t] o
 let coderRow=append(E('div','','chips'),btn(L('کدگذار الف','Coder A'),()=>{coder='A';render()},'chip'+(coder==='A'?' active':'')),btn(L('کدگذار ب','Coder B'),()=>{coder='B';render()},'chip'+(coder==='B'?' active':'')));details.append(coderRow);let chips=E('div','','chips'), codeSearch=E('input');codeSearch.placeholder=L('جستجوی کد…','Search codes…');codeSearch.setAttribute('aria-label',L('جستجوی کد','Search codes'));details.append(codeSearch);codeSearch.oninput=()=>{for(const b of chips.querySelectorAll('button'))b.hidden=b.getAttribute('aria-pressed')!=='true'&&!OT.norm(b.textContent).includes(OT.norm(codeSearch.value))};for(const c of [...p.codes].sort((a,b)=>Number(p.assignments.some(x=>x.segment===s.id&&x.code===b.id&&x.coder===coder))-Number(p.assignments.some(x=>x.segment===s.id&&x.code===a.id&&x.coder===coder)))){let on=p.assignments.some(a=>a.segment===s.id&&a.code===c.id&&a.coder===coder);let b=btn(c.name,()=>{OT.toggle(p,s.id,c.id,coder);changed()},'chip'+(on?' active':''));b.title=c.description;b.setAttribute('aria-pressed',String(on));chips.append(b)}if(!p.codes.length)chips.append(empty(L('ابتدا یک کد بسازید.','Create a code first.')));details.append(chips);
 let check=E('input');check.type='checkbox';check.checked=OT.isReviewed(p,s.id,coder);check.onchange=()=>{OT.reviewed(p,s.id,coder,check.checked);changed()};let lab=E('label','','check');lab.append(check,document.createTextNode(L('بررسی این عبارت توسط کدگذار کامل است','Coder has completed review of this segment')));details.append(lab);
 let memo=field(L('یادداشت تحلیلی','Analytic memo'),p.notes[s.id]||'','textarea');memo.input.maxLength=1000000;memo.input.oninput=()=>{p.notes[s.id]=memo.input.value;dirty=true;status(L('تغییرات ذخیره نشده','Unsaved changes'))};details.append(memo.box,aiPanel(s));
-let book=panel(L('دفترچه کدها','Codebook'));book.append(btn(L('+ افزودن کد','+ Add code'),addCode,'primary'));for(let c of p.codes){let r=append(E('div','','theme-node'),E('strong',c.name),E('p',c.description||'','muted'),E('small',p.themes.find(t=>t.id===c.theme)?.name||L('بدون مضمون','Unassigned')),append(E('div','','row'),btn(L('ویرایش','Edit'),()=>editCode(c)),btn(L('حذف','Delete'),()=>del('codes',c))));book.append(r)}root.append(E('br'),book)}
+let book=panel(L('دفترچه کدها','Codebook'));for(let c of p.codes){let r=append(E('div','','theme-node'),E('strong',c.name),E('p',c.description||'','muted'),E('small',p.themes.find(t=>t.id===c.theme)?.name||L('بدون مضمون','Unassigned')),append(E('div','','row'),btn(L('ویرایش','Edit'),()=>editCode(c)),btn(L('حذف','Delete'),()=>del('codes',c))));book.append(r)}root.append(E('br'),book)}
 function coderButtons(){return append(E('div','','chips'),...['A','B'].map(k=>btn(L('کدگذار '+(k==='A'?'الف':'ب'),'Coder '+k),()=>{coder=k;render()},'chip'+(coder===k?' active':''))))}
 function retrieval(){root.append(E('h2',L('فیش‌ها و بازیابی شواهد','Evidence cards and retrieval')));let box=panel(L('جستجو و فیلتر شواهد','Find evidence'));box.append(coderButtons());let q=field(L('جستجو در متن، یادداشت و مشخصات منبع','Search text, memo and reference'),retrievalQuery),code=select(L('کد','Code'),[['',L('همه کدها','All codes')],...p.codes.map(c=>[c.id,c.name])],retrievalCode);let source=select(L('منبع','Source'),[['',L('همه منابع','All sources')],...p.documents.map(d=>[d.id,d.title])],doc||''),pageFilter=select(L('صفحه','Page'),[['',L('همه صفحات','All pages')],...OT.matrix(p,'page',coder).columns.map(c=>[c.key,c.label])],retrievalPage);let groupFilter=select(L('گروه منبع','Document group'),[['',L('همه گروه‌ها','All groups')],['__ungrouped__',L('بدون گروه','Ungrouped')],...OT.matrix(p,'group',coder).columns.filter(x=>x.key!=='__ungrouped__').map(x=>[x.key,x.label])],retrievalGroup);let chk=E('input');chk.type='checkbox';chk.checked=memoOnly;let lab=E('label','','check');lab.append(chk,document.createTextNode(L('فقط عبارت‌های دارای یادداشت','Only segments with memos')));let out=E('div','','cards');function refresh(){retrievalQuery=q.input.value;retrievalCode=code.input.value;memoOnly=chk.checked;doc=source.input.value||null;retrievalPage=pageFilter.input.value;retrievalGroup=groupFilter.input.value;let found=OT.retrieve(p,{query:retrievalQuery,code:retrievalCode,document:doc||'',group:retrievalGroup==='__ungrouped__'?'':retrievalGroup,ungrouped:retrievalGroup==='__ungrouped__',coder,memoOnly}).filter(s=>!retrievalPage||OT.pageKey(s)===retrievalPage);out.replaceChildren(E('p',found.length+' '+L('نتیجه','results'),'muted'));for(const s of found.slice(0,200)){let d=p.documents.find(d=>d.id===s.doc);let codes=p.assignments.filter(a=>a.segment===s.id&&a.coder===coder).map(a=>p.codes.find(c=>c.id===a.code)?.name).join(' · ');out.append(append(E('article','','evidence'),E('small',d.title+' · '+s.ref),E('p',s.text,'evidence-text'),E('p',d.citation||'','muted'),E('p',codes,'code-list'),E('p',p.notes[s.id]||'','memo'),btn(L('باز کردن در کدگذاری','Open in coding'),()=>{segment=s.id;doc=s.doc;view='coding';render()})))}if(found.length>200)out.append(E('p',L('نمایش ۲۰۰ نتیجه نخست؛ فیلتر را محدود کنید.','Showing first 200 results; narrow the filters.'),'muted'))}q.input.oninput=refresh;code.input.onchange=refresh;chk.onchange=refresh;source.input.onchange=pageFilter.input.onchange=groupFilter.input.onchange=refresh;box.append(append(E('div','','filter-grid'),q.box,code.box,source.box,pageFilter.box,groupFilter.box),lab,btn(L('پاک کردن فیلترها','Clear filters'),()=>{q.input.value=code.input.value=source.input.value=pageFilter.input.value=groupFilter.input.value='';chk.checked=false;refresh()}),out);root.append(box);refresh()}
 function analytics(){root.append(E('h2',L('تحلیل کدها و پیشرفت','Coding analytics')));let a=OT.analytics(p,coder);root.append(coderButtons(),append(E('div','','metrics'),metric(a.total,L('عبارت','Segments')),metric(a.coded,L('کدگذاری‌شده','Coded')),metric(a.reviewed,L('بازبینی‌شده','Reviewed')),metric(a.total?Math.round(a.coded/a.total*100)+'%':'—',L('پوشش کدگذاری','Coding coverage'))));let freq=panel(L('فراوانی کدها','Code frequencies'));freq.append(E('p',L('تعداد عبارت‌های متمایز برای کدگذار منتخب؛ چند کد در یک عبارت مجاز است.','Distinct segments per code for the selected coder; multiple codes may occur in one segment.'),'muted'));for(const c of a.frequency){let bar=E('progress');bar.max=Math.max(1,a.total);bar.value=c.count;bar.setAttribute('aria-label',c.name);freq.append(append(E('div','','frequency'),E('span',c.name),bar,E('strong',String(c.count))))}if(!a.frequency.length)freq.append(empty(L('کدی ثبت نشده است.','No codes yet.')));let co=panel(L('هم‌وقوعی کدها','Code co-occurrence'));co.append(E('p',L('تعداد عبارت‌هایی که هر دو کد در آنها حضور دارند؛ هم‌وقوعی نشان‌دهنده رابطه علّی نیست.','Segments containing both codes; co-occurrence does not imply causation.'),'muted'),table([L('کد اول','Code A'),L('کد دوم','Code B'),L('تعداد','Count')],a.pairs.map(x=>[x.a,x.b,x.count])));let docs=panel(L('پوشش منابع','Document coverage'));docs.append(table([L('منبع','Document'),L('کل','Total'),L('کدگذاری‌شده','Coded')],a.documents.map(x=>[x.title,x.total,x.coded])));root.append(append(E('div','','analytics-grid'),freq,co,docs))}
@@ -281,9 +281,9 @@ function planEditor(method){
     hint.textContent=v==='network'?L('از کدها به مضامین پایه، سازمان‌دهنده و فراگیر برسید.','Organize codes into basic, organizing and global themes.'):v==='reflexive'?L('نقش پژوهشگر را در تفسیر توضیح دهید. توافق کدگذاران الزامی نیست.','Explain your interpretive role. Inter-coder agreement is optional.'):L('رویه و مبنای انتخاب خود را شرح دهید.','Explain your procedure and rationale.');
     if(v&&v!=='custom'){
      const name=prompt.input.selectedOptions[0].textContent;
-     if(!f.input.value||f.input.value===f.input.dataset.suggestion){f.input.value=name;f.input.dataset.suggestion=name;f.input.oninput()}
+     if(name!==f.input.value&&(!f.input.value||f.input.value===f.input.dataset.suggestion)){f.input.value=name;f.input.dataset.suggestion=name;f.input.oninput()}
     }
-   };host.append(prompt.box,hint);
+   };for(const opt of prompt.input.options)if(opt.value&&f.input.value===opt.textContent){prompt.input.value=opt.value;f.input.dataset.suggestion=f.input.value;prompt.input.onchange();break}host.append(prompt.box,hint);
   }
   const row=E('div','','row');
   if(current)row.append(btn(L('قبلی','Previous'),()=>{current--;draw()}));
@@ -410,7 +410,29 @@ function framePage(){
   sw.onchange=()=>go(sw.value);actions.append(sw);
  }
  if(view==='sources')actions.append(btn(L('ورود متن','Paste text'),()=>addDoc(),p.segments.length?'':'primary','add'));
- if(view==='coding'&&p.documents.length>1)actions.append(btn(L('انتخاب منبع','Select source'),()=>menu('projects')));
+ if(view==='coding'){
+  const bar=root.querySelector(':scope > .bar'),add=bar.querySelector('button');
+  actions.append(add);bar.remove();
+  const strip=root.querySelector(':scope > .import-strip');
+  if(strip){
+   const more=E('details','','source-options');
+   more.append(E('summary',L('منابع و ورود سند','Sources and import')));
+   strip.before(more);more.append(strip);
+   if(p.documents.length>1)more.append(btn(L('انتخاب منبع','Select source'),()=>menu('projects')));
+   if(p.documents.some(d=>d.provider===OTSample.provider)){
+    const info=root.querySelector(':scope > .notice'),write=root.querySelector(':scope > button');
+    if(info)more.append(info);if(write)more.append(write);
+   }
+   more.open=!p.segments.length;
+  }
+  const list=root.querySelector('.grid > .panel');
+  if(list&&p.segments.length&&window.matchMedia('(max-width: 850px)').matches){
+   const picker=E('details','','passage-picker');
+   picker.append(E('summary',L('انتخاب و جست‌وجوی عبارت','Find and select a passage')));
+   picker.open=!segment||!p.segments.some(s=>s.id===segment);
+   list.before(picker);picker.append(list);
+  }
+ }
  const needsText=['coding','retrieval','themes','advanced','matrix','analytics','specialist','agreement','translation','review'].includes(view)&&!p.segments.length;
  let target=needsText?'sources':rt?rt[4]:view==='coding'?'themes':steps[at+1]?.[0];
  if(view==='sources'&&!p.segments.length||['design','method'].includes(view))target=null;
@@ -435,6 +457,8 @@ function framePage(){
   actions.prepend(jump);
  }
  if(view==='article'){
+  const lead=root.querySelector('.article-banner > div:first-child');
+  if(lead&&lead.querySelector('h2'))lead.hidden=true;
   const side=root.querySelector('.article-steps');
   if(side){
    const menu=E('details','','writing-menu');menu.append(E('summary',L('فهرست بخش‌های مقاله','Manuscript sections')));
@@ -442,7 +466,7 @@ function framePage(){
   }
  }
  if(view==='coding'&&p.segments.length){
-  const list=root.querySelector('.grid > .panel'),text=root.querySelector('.excerpt');
+  const list=root.querySelector('.grid .panel'),text=root.querySelector('.excerpt');
   if(list&&text){
    const current=p.segments.findIndex(s=>s.id===segment);
    const nearby=p.segments.filter(s=>(!doc||s.doc===doc)&&OT.norm(s.text+' '+s.ref).includes(OT.norm(query)));
