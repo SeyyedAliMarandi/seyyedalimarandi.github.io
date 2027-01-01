@@ -97,5 +97,67 @@ function zip(files){const enc=new TextEncoder(),chunks=[],central=[];let offset=
 function docx(doc){const t=doc.layout,rtl=doc.language!=='en',xml=s=>esc(String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'')),p=(s,kind='paragraph')=>'<w:p><w:pPr>'+(rtl?'<w:bidi/>':'')+'<w:jc w:val="'+(['title','author'].includes(kind)?'center':['heading','subheading','reference'].includes(kind)?(rtl?'right':'left'):'both')+'"/><w:spacing w:after="120" w:line="'+Math.round(t.spacing*240)+'" w:lineRule="auto"/>'+(['heading','subheading'].includes(kind)?'<w:keepNext/><w:outlineLvl w:val="'+(kind==='heading'?0:1)+'"/>':'')+'</w:pPr><w:r><w:rPr><w:rFonts w:ascii="'+xml(t.font)+'" w:hAnsi="'+xml(t.font)+'" w:cs="Tahoma"/>'+(['title','heading','subheading'].includes(kind)?'<w:b/><w:bCs/>':'')+(rtl?'<w:rtl/>':'')+'<w:sz w:val="'+(kind==='title'?t.size*3:kind==='heading'?t.size*2+4:t.size*2)+'"/><w:szCs w:val="'+(kind==='title'?t.size*3:t.size*2)+'"/></w:rPr><w:t xml:space="preserve">'+xml(s)+'</w:t></w:r></w:p>';
  const body=doc.blocks.map(b=>b.kind==='table'?'<w:tbl><w:tblPr>'+(rtl?'<w:bidiVisual/>':'')+'<w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:color="AAAAAA"/>').join('')+'</w:tblBorders></w:tblPr><w:tblGrid>'+b.headers.map(()=>'<w:gridCol w:w="'+Math.floor((11906-2*Math.round(t.margin*56.6929))/b.headers.length)+'"/>').join('')+'</w:tblGrid>'+[b.headers,...b.rows].map((r,i)=>'<w:tr>'+(i===0?'<w:trPr><w:tblHeader/></w:trPr>':'')+r.map(v=>'<w:tc><w:tcPr/>'+String(v).split(/\r?\n/).map(x=>p(x)).join('')+'</w:tc>').join('')+'</w:tr>').join('')+'</w:tbl>':b.text.split(/\r?\n/).map(x=>p(x,b.kind)).join('')).join('');
  const m=Math.round(t.margin*56.6929);return zip({'[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>','_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="'+m+'" w:right="'+m+'" w:bottom="'+m+'" w:left="'+m+'"/>'+(rtl?'<w:bidi/>':'')+'</w:sectPr></w:body></w:document>'})}
-return {steps,groups,groupName,presets,tr,start,state,validate,content,update,confirmStep,isConfirmed,audit,dataSummary,sample,template,assemble,html,markdown,plain,latex,docx};
+// Portable projection. Only coded text, code definitions, references and optional memos.
+function evidenceIndex(p){
+ const units=new Map(p.segments.map(s=>[s.id,s])),codes=new Map(p.codes.map(c=>[c.id,c]));
+ const themes=new Map(p.themes.map(t=>[t.id,t])),docs=new Map(p.documents.map(d=>[d.id,d.title]));
+ return p.assignments.map(a=>{
+  const s=units.get(a.segment),c=codes.get(a.code),path=[];
+  for(let t=themes.get(c.theme);t&&path.length<3;t=themes.get(t.parent))path.push(t.name);
+  return {s,c,path,coder:a.coder,source:docs.get(s.doc)};
+ });
+}
+function interchange(p,includeMemos=false){
+ const uid=()=>globalThis.crypto.randomUUID();
+ const attr=v=>String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'�')
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\n/g,'&#10;').replace(/\r/g,'&#13;').replace(/\t/g,'&#9;');
+ const desc=v=>v?'<Description>'+attr(v)+'</Description>':'';
+ const users={A:uid(),B:uid()},ids=new Map(),groups=new Map(),files={},docs=new Map();
+ const book=p.codes.map(c=>{
+  const id=uid();ids.set(c.id,id);
+  return '<Code guid="'+id+'" name="'+attr(c.name)+'" isCodable="true">'+desc(c.description)+'</Code>';
+ }).join('');
+ for(const a of p.assignments){
+  if(!groups.has(a.segment))groups.set(a.segment,new Map());
+  const by=groups.get(a.segment);
+  if(!by.has(a.coder))by.set(a.coder,[]);
+  by.get(a.coder).push(a.code);
+ }
+ for(const s of p.segments){
+  if(!docs.has(s.doc))docs.set(s.doc,{roots:[],units:[]});
+  const d=docs.get(s.doc);if(!s.origin)d.roots.push(s);
+  if(groups.has(s.id))d.units.push(s);
+ }
+ if(!docs.size||docs.size>65534)throw Error('QDPX requires 1–65534 text sources');
+ let sources='';
+ for(const d of p.documents){
+  const data=docs.get(d.id);if(!data)continue;
+  const id=uid(),positions=new Map(),lines=[];
+  let offset=0;
+  for(const s of data.roots){
+   positions.set(s.id,{offset,text:s.text});lines.push(s.text);
+   offset+=Array.from(s.text).length+1;
+  }
+  files['Sources/'+id+'.txt']=lines.join('\n');
+  sources+='<TextSource guid="'+id+'" name="'+attr(d.title)+'" plainTextPath="internal://'+id+'.txt">';
+  for(const s of data.units){
+   const base=positions.get(s.origin?.segment||s.id);
+   const from=base.offset+(s.origin?Array.from(base.text.slice(0,s.origin.start)).length:0);
+   const to=from+Array.from(s.text).length;
+   for(const [who,list] of groups.get(s.id)){
+    const user=users[who];
+    sources+='<PlainTextSelection guid="'+uid()+'" name="'+attr(s.ref)+'" startPosition="'+from+'" endPosition="'+to+'" creatingUser="'+user+'">'+desc(includeMemos?p.notes[s.id]:'');
+    for(const code of list)sources+='<Coding guid="'+uid()+'" creatingUser="'+user+'"><CodeRef targetGUID="'+ids.get(code)+'"/></Coding>';
+    sources+='</PlainTextSelection>';
+   }
+  }
+  sources+='</TextSource>';
+ }
+ const people=Object.entries(users).map(([name,id])=>'<User guid="'+id+'" name="Coder '+name+'"/>').join('');
+ files['project.qde']='<?xml version="1.0" encoding="UTF-8"?><Project xmlns="urn:QDA-XML:project:1.0" name="'+attr(p.title)+'" origin="OpenThematic"><Users>'+people+'</Users>'+(book?'<CodeBook><Codes>'+book+'</Codes></CodeBook>':'')+'<Sources>'+sources+'</Sources></Project>';
+ return files;
+}
+function qdpx(p,notes=false){return zip(interchange(p,notes))}
+
+return {qdpx,interchange,evidenceIndex,steps,groups,groupName,presets,tr,start,state,validate,content,update,confirmStep,isConfirmed,audit,dataSummary,sample,template,assemble,html,markdown,plain,latex,docx};
 });
