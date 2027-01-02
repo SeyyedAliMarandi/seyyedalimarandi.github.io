@@ -159,5 +159,47 @@ function interchange(p,includeMemos=false){
 }
 function qdpx(p,notes=false){return zip(interchange(p,notes))}
 
-return {qdpx,interchange,evidenceIndex,steps,groups,groupName,presets,tr,start,state,validate,content,update,confirmStep,isConfirmed,audit,dataSummary,sample,template,assemble,html,markdown,plain,latex,docx};
+function reviewData(p){
+ const rows=new Map(p.segments.map(s=>[s.id,{s,A:[],B:[],both:false,diff:false}]));
+ for(const r of evidenceIndex(p))rows.get(r.s.id)[r.coder].push(r);
+ const stats=OT.agreementReport(p,'all');
+ for(const u of stats.units){
+  const r=rows.get(u.id);r.both=u.a&&u.b;
+  const ids=new Set(r.A.map(x=>x.c.id));
+  r.diff=r.both&&(r.B.length!==ids.size||r.B.some(x=>!ids.has(x.c.id)));
+ }
+ const units=[...rows.values()];
+ return {units,stats,conflicts:units.filter(r=>r.diff)};
+}
+function researchReport(p,lang='fa',notes=false){
+ const fa=lang==='fa',L=(a,b)=>fa?a:b,num=n=>n.toLocaleString(lang),{units,stats,conflicts}=reviewData(p);
+ const docs=new Map(p.documents.map(d=>[d.id,d.title])),f=p.article?.fields||{};
+ const intro=(k,v)=>v?'<section><h2>'+esc(k)+'</h2><p>'+esc(v)+'</p></section>':'';
+ let out='<!doctype html><html lang="'+(fa?'fa':'en')+'" dir="'+(fa?'rtl':'ltr')+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(p.title)+'</title>';
+ out+='<style>body{margin:0 auto;padding:24px;max-width:900px;background:#f3f7f6;color:#153835;font:16px/1.94 Tahoma,Arial,sans-serif;overflow-wrap:anywhere}header,section,article{background:white;border:1px solid #d6e5e2;border-radius:14px;padding:18px 24px;margin:12px 0}header{background:#124a45;color:white}h1{font-size:clamp(21px,4vw,30px)}h2{font-size:19px;color:#106154}h1,h2,p{margin:4px 0}p{white-space:pre-wrap}aside{display:flex;flex-wrap:wrap;gap:8px}aside span,a{color:#155a53;background:#def1ea;padding:5px 10px;border-radius:7px;display:inline-block}article{break-inside:avoid}article b{color:#0d685d}article em{font-size:13px;font-style:normal;color:#4c655f}blockquote{margin:10px 0;padding-inline-start:12px;border-inline-start:3px solid #388f83}.diff{background:#fff5da;border-color:#e4bd67}table{width:100%;font-size:14px;border-collapse:collapse}td,th{padding:7px;text-align:start;border-bottom:1px solid #dee9e6}small{display:block;color:#546460}article:target{outline:2px solid #14756d}@media(max-width:550px){body{padding:10px;font-size:15px}header,section,article{padding:14px}td,th{padding:4px;font-size:12px}}@media print{body{padding:0;background:white}header{background:white;color:#18463e}h2{break-after:avoid}section{break-inside:avoid}}</style>';
+ out+='<header>OpenThematic · '+L('گزارش تحلیل مضمون','Thematic analysis')+'<h1>'+esc(p.title)+'</h1><aside>'+[[p.documents.length,L('منبع','sources')],[units.length,L('واحد','units')],[p.codes.length,L('کد','codes')],[stats.both,L('بازبینی مشترک','joint reviews')]].map(([n,s])=>'<span>'+num(n)+' '+s+'</span>').join('')+'</aside></header>';
+ for(const k of ['questions','collection','analysis','application','validity','findings','discussion','conResults'])out+=intro(steps.find(s=>s.id===k).labels[fa?'fa':'en'],f[k]);
+ if(stats.both&&stats.rows.length){
+  out+='<section><h2>'+L('توافق دو کدگذار','Coder agreement')+'</h2><p>'+L('واحدهای دارای اختلاف در میان موارد بازبینی مشترک','Disagreements among jointly reviewed units')+' · '+num(conflicts.length)+' / '+num(stats.both)+'</p>';
+  out+=units.map((r,i)=>r.diff?'<a href="#u'+i+'">'+esc(docs.get(r.s.doc))+' · '+esc(r.s.ref)+'</a> ':'').join('');
+  out+='<table><thead><tr>'+[L('کد','Code'),L('توافق','Agreement'),L('کاپای کوهن','Cohen’s κ'),L('اختلاف','Disagreements')].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>';
+  for(const r of stats.rows)out+='<tr><td>'+esc(r.name)+'</td><td>'+r.observed.toLocaleString(lang,{style:'percent',maximumFractionDigits:1})+'</td><td>'+(r.kappa==null?'—':num(+r.kappa.toFixed(3)))+'</td><td>'+num(r.yn+r.ny)+'</td></tr>';
+  out+='</tbody></table><small>'+L('هر کد جداگانه بررسی شده است. خط تیره یعنی کاپا تعریف نشده است.','Each code is assessed separately. A dash indicates undefined kappa.')+'</small></section>';
+ }
+ out+='<h2>'+L('شواهد و مسیر مضامین','Evidence and theme paths')+'</h2>';
+ for(const [i,r] of units.entries()){
+  const s=r.s,paths=new Map([...r.A,...r.B].map(x=>[x.c.id,x]));
+  out+='<article id="u'+i+'" class="'+(r.diff?'diff':'')+'"><b>'+num(i+1)+' · '+esc(docs.get(s.doc))+' · '+esc(s.ref)+'</b> <em>'+(!r.both?L('بازبینی مشترک انجام نشده','Not jointly reviewed'):r.diff?L('اختلاف','Disagreement'):L('توافق','Agreement'))+'</em><blockquote dir="auto">'+esc(s.text)+'</blockquote>';
+  for(const [id,x] of paths){
+   const who=['A','B'].filter(k=>r[k].some(z=>z.c.id===id)).join(' + ');
+   out+='<p><bdi>'+who+'</bdi> · '+[x.c.name,...x.path].map(esc).join(fa?' ← ':' → ')+'</p>';
+  }
+  if(!paths.size)out+=L('بدون کد','Uncoded');
+  if(notes&&p.notes[s.id])out+='<small>'+esc(p.notes[s.id])+'</small>';
+  out+='</article>';
+ }
+ return out+'</html>';
+}
+
+return {reviewData,researchReport,qdpx,interchange,evidenceIndex,steps,groups,groupName,presets,tr,start,state,validate,content,update,confirmStep,isConfirmed,audit,dataSummary,sample,template,assemble,html,markdown,plain,latex,docx};
 });

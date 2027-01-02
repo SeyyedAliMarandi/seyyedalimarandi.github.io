@@ -10,7 +10,7 @@ run.onclick=async()=>{
  for(const width of [360,1366,320,390,768]){
  const f=document.createElement('iframe');f.width=width;f.height=840;f.title='Layout '+width;
  const loaded=new Promise(resolve=>f.onload=resolve);
- f.src=location.search.includes('candidate')?'../OpenThematic.html?v=2.3.0-rc.1.1':'../index.html?v=2.3.0-rc.1.1';
+ f.src=location.search.includes('candidate')?'../OpenThematic.html?v=2.3.1-r2':'../index.html?v=2.3.1-r2';
  document.querySelector('#mount').replaceChildren(f);await loaded;
  const d=f.contentDocument,get=s=>d.querySelector(s),all=s=>[...d.querySelectorAll(s)],bad=[];
  f.contentWindow.addEventListener('error',e=>bad.push(e.message));
