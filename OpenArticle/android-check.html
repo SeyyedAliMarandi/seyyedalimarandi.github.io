@@ -1,0 +1,94 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>بررسی نصب پژوه‌نگار</title>
+<style>
+*{box-sizing:border-box}body{background:#edf5f5;color:#133348;margin:0;padding:24px 14px;font:16px/1.95 Tahoma,Arial,sans-serif}main{max-width:560px;margin:2vh auto;background:white;border-radius:20px;padding:24px;border-top:6px solid #00756d}h1{font-size:22px;margin:0}h2{font-size:17px;margin:0}section{border-top:1px solid #d6e5e6;padding:16px 0}label{cursor:pointer;display:block;background:#006f69;color:white;border-radius:12px;padding:9px;text-align:center}input{position:absolute;width:1px;height:1px;opacity:0}label:focus-within{outline:3px solid orange}output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;margin-top:12px;background:#eff8f6;padding:12px;border-radius:10px}output:empty{display:none}small{color:#37566b}
+</style><main><h1>بررسی نصب پژوه‌نگار</h1>
+<p>فایل APK را مستقیماً از همین صفحه بررسی کنید؛ نیازی به نصب یا دانلود ابزار نیست. هیچ فایلی از گوشی شما بارگذاری نمی‌شود.</p>
+<section><h2>۱. بررسی فایل نصب</h2><p>فایل APK نسخه ۲۴.۷.۴ یا ۲۴.۷.۵ را که نصب نشد انتخاب کنید. این کار برنامه را اجرا نمی‌کند.</p>
+<label>انتخاب فایل APK<input id="apk" type="file"></label><output id="result" aria-live="polite"></output></section>
+<section><h2>۲. یافتن خطای نصب</h2><p>اگر فایل سالم بود، در گزینه‌های توسعه‌دهندهٔ اندروید «گرفتن گزارش اشکال» (Take bug report) را انتخاب کنید. گزارش را محلی ذخیره کنید و فایل ZIP یا متن گزارش را اینجا انتخاب کنید. نیازی به فعال‌کردن اشکال‌زدایی USB نیست.</p>
+<label>انتخاب گزارش از گوشی<input id="report" type="file"></label><output id="code" aria-live="polite"></output></section>
+<small>فقط نتیجهٔ کوتاه این صفحه را بفرستید. گزارش کامل گوشی ممکن است اطلاعات شخصی داشته باشد. پس از بررسی می‌توانید آن را حذف کنید.</small></main>
+<script>
+'use strict';
+const by=id=>document.getElementById(id);
+async function check(f){
+ const known=[{v:'۲۴.۷.۴',size:3208989,hash:'d86a7677e6cbb8bc2679f848520daee62ebed463d8be0fc5dbf070fcd752744f'},{v:'۲۴.۷.۵',size:3200813,hash:'0daf6a9f04d29593c444264ac2772bfb82d5dd3973c1d0b075503c21e7bc955f'}];
+ const match=known.find(x=>x.size===f.size);
+ if(!match)return 'اندازهٔ فایل با دو نسخهٔ بررسی‌شده مطابقت ندارد؛ ممکن است نسخهٔ دیگری باشد. نام فایل و این نتیجه را برای پشتیبانی بفرستید.';
+ const digest=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());
+ const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+ return hash===match.hash?'فایل با نسخهٔ '+match.v+' یکسان است. برای تشخیص علت دقیق نصب نشدن، بخش دوم یا آزمون ADB لازم است.':'محتوای فایل با نسخهٔ مورد انتظار تفاوت دارد. این فایل را نصب نکنید.';
+}
+const limit=150*1024*1024;
+async function view(f,i,n){
+ if(i<0||i+n>f.size)throw Error();
+ return new DataView(await f.slice(i,i+n).arrayBuffer())
+}
+async function entries(f,depth=0){
+ if(depth>2)throw Error();
+ if((await view(f,0,4)).getUint32(0,true)!==0x04034b50)return [f];
+ const len=Math.min(65557,f.size),tail=await view(f,f.size-len,len);
+ let i=len-22;
+ while(i>=0&&tail.getUint32(i,true)!==0x06054b50)i--;
+ if(i<0)throw Error();
+ const length=tail.getUint32(i+12,true);
+ if(length>12*1024*1024)throw Error();
+ const d=await view(f,tail.getUint32(i+16,true),length);
+ let list=[];
+ for(let p=0;p<length;){
+  if(d.getUint32(p,true)!==0x02014b50)throw Error();
+  const u=x=>d.getUint16(p+x,true),v=x=>d.getUint32(p+x,true);
+  const name=new TextDecoder().decode(new Uint8Array(d.buffer,p+46,u(28))).split('/').pop();
+  if(/^(bugreport|dumpstate|logcat|system_log|android_log|miui.*bugreport).*[.](txt|log|zip)$/i.test(name))
+   list.push({pos:v(42),method:u(10),size:v(20),total:v(24),nested:/[.]zip$/i.test(name),priority:/^bugreport.*[.]txt$/i.test(name)?0:1});
+  p+=46+u(28)+u(30)+u(32)
+ }
+ const found=[];
+ let budget=limit;
+ for(const x of list.sort((a,b)=>a.priority-b.priority||b.total-a.total).slice(0,6)){
+  if(x.total>budget||x.size>limit)continue;
+  const h=await view(f,x.pos,30),start=x.pos+30+h.getUint16(26,true)+h.getUint16(28,true);
+  let b=f.slice(start,start+x.size);
+  if(x.method===8){
+   const parts=[];let count=0;
+   const stream=b.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+   while(true){let {done,value}=await stream.read();if(done)break;count+=value.length;if(count>x.total){await stream.cancel();throw Error()}parts.push(value)}
+   b=new Blob(parts)
+  }else if(x.method!==0)continue;
+  if(b.size!==x.total)throw Error();
+  budget-=x.total;
+  if(x.nested){if(!found.length)return entries(b,depth+1)}
+  else found.push(b)
+ }
+ return found
+}
+async function diagnose(f){
+ const files=await entries(f);if(!files.length)throw Error();
+ const codes=new Set();let hit=false;
+ for(const b of files){
+  if(b.size>limit)throw Error();
+  const reader=b.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let rest='';
+  function line(l){
+   if(!/io[.]openarticle[.](?:compat|mobile)\b|OpenArticle-24[.]7[.][345]\b/i.test(l))return;
+   hit=true;
+   const m=l.match(/\bINSTALL_(?:PARSE_)?FAILED_[A-Z0-9_]{2,65}\b/g)||[];
+   for(const c of m)if(codes.size<5)codes.add(c)
+  }
+  while(true){const {done,value}=await reader.read();if(done)break;
+   const lines=(rest+value).split('\n');rest=lines.pop().slice(-12000);for(const l of lines)line(l)
+  }
+  line(rest)
+ }
+ return codes.size?'کدهای ثبت‌شده برای پژوه‌نگار در گزارش\n'+[...codes].join('\n'):hit?'نام برنامه پیدا شد، اما کد مستقیم خطای نصب ثبت نشده است.':'خطای مشخصی برای پژوه‌نگار پیدا نشد.';
+}
+function attach(id,target,fn){
+ const input=by(id),out=by(target);
+ input.onchange=async()=>{if(!input.files.length)return;input.disabled=true;out.textContent='در حال بررسی…';
+ try{out.textContent=await fn(input.files[0])}catch(e){out.textContent='خواندن این فایل ممکن نشد. از مرورگر کروم به‌روز یا فایل متنی bugreport استفاده کنید.'}
+ finally{input.value='';input.disabled=false}}
+}
+attach('apk','result',check);attach('report','code',diagnose);
+</script></html>
